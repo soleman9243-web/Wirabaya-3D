@@ -4599,3 +4599,31 @@ Kebutuhan untuk melakukan inspeksi struktur hierarki scene secara presisi, menga
    - Seluruh shader material global, lighting environment, dan scene gameplay (`0 (34)`) dijaga murni tanpa efek samping warna ungu/magenta atau broken references.
 4. **Verifikasi Kualitas & Bebas Error**:
    - Seluruh kode script C# berhasil dikompilasi dengan status 0 error di Unity Editor, audio berputar harmonis, dan UI terpasang rapi.
+
+
+---
+
+## Point 160 – Rancangan Final Alur Linear Tutorial (Prolog) & Chapter 1 (*Wirabaya: The Legend of Surabaya*)
+
+Rancangan alur cerita dan quest linear yang telah disepakati (berdasarkan adaptasi dokumen worldbuilding & Stage 1 serta aset yang tersedia di proyek):
+
+### A. Prolog Tutorial (`Assets/Alur/Tutorial.unity`) — *"Kenangan Pengawal Istana"*
+* **Konsep:** Kilas balik (*flashback*) saat Wirabaya masih menjadi Pengawal Kerajaan bersama Wirasura/Pelatih, sebelum difitnah sebagai pengkhianat dan diturunkan kastanya.
+* **Urutan Mekanik Linear:**
+  1. **Movement** (`WASD`, `Shift` Sprint, kamera) $\rightarrow$ prompt HUD ringan.
+  2. **Parkour** (`Space` vault/panjat rintangan) $\rightarrow$ opsional *slow-mo prompt* pada rintangan ke-1.
+  3. **Nyusun** (`CampfireBlueprint` + `InteractObject`) $\rightarrow$ ambil & susun kayu ke api unggun.
+  4. **Parry** (`Mouse1` saat `spiderSenseIndicator` menyala) $\rightarrow$ *slow-mo prompt* saat boneka agresif mengayun (salah tekan = UI/kamera bergetar).
+  5. **Stealth** (hindari area pandang merah `MannequinVisionRenderer` $\rightarrow$ tekan `E` untuk `PlayerTakedown`) $\rightarrow$ *slow-mo prompt* saat ikon takedown muncul.
+  6. **Battle** (*Quick Attack*, *Heavy Attack*, Skill `B`/`V`/`R`) melawan 5 boneka di arena.
+* **Transisi Penutup Prolog:** Pemanggilan oleh Raja $\rightarrow$ *fade to black* + suara tuduhan pengkhianat $\rightarrow$ Wirabaya terbangun di gubuk desa pada awal Chapter 1.
+
+### B. Chapter 1 (`Assets/_Recovery/0 (38).unity`) — 5 Quest Linear Berkelanjutan (*Sebab $\rightarrow$ Akibat*)
+
+| Urutan | Judul Quest | Rangkaian Objektif & Mekanik | Jembatan Cerita ke Quest Berikutnya |
+| :---: | :--- | :--- | :--- |
+| **1** | **Bara Penghangat Pagi** *(Pagi Hari ke-1)* | Bicara ke Nenek (`Act1Prototype 1`) $\rightarrow$ Ambil Kapak $\rightarrow$ Tebang 5 Kayu (`TreeCuttingMinigame`) $\rightarrow$ Susun 5 Kayu di Campfire (`CampfireBlueprint`). | Api menyala, tetapi Nenek terlihat pucat dan lemas; Wirabaya berinisiatif berburu daging untuk membuatkan sup/makan siang hangat. |
+| **2** | **Makan Siang Hangat** *(Siang Hari ke-1)* | Cari area Babi Hutan $\rightarrow$ Kalahkan 3 Babi (`EnemyBoar`) $\rightarrow$ Ambil 3 Daging $\rightarrow$ Masak di Api Unggun (`CampfireAction`) $\rightarrow$ Antar ke Nenek. | Nenek hanya sanggup makan sedikit lalu tertidur kelelahan $\rightarrow$ transisi gelap (**"Keesokan Paginya..."**). |
+| **3** | **Panggilan Darurat Tabib** *(Pagi Hari ke-2)* | Bangunkan Nenek (pingsan tak sadarkan diri) $\rightarrow$ Lari ke desa mencari **Tabib Desa** $\rightarrow$ Tabib memeriksa Nenek. | Obat desa tak cukup kuat dan berobat ke Walyan Istana mahal; Tabib memberi petunjuk soal **Tanaman Obat Langka** di sarang buas dalam hutan. |
+| **4** | **Penawar di Sarang Buas** *(Siang Hari ke-2 — Boss Fight)* | Menuju sarang Boss $\rightarrow$ Kalahkan Boss (`BoarBoss` / `BearBoss`) $\rightarrow$ Petik Tanaman Obat Langka $\rightarrow$ Berikan ke Nenek. | Penawar hanya meredakan sesaat; keesokan harinya kondisi Nenek tetap kritis. Tabib menegaskan jalan satu-satunya tinggal **Walyan Kerajaan di Istana**. |
+| **5** | **Gerbang Istana Kerajaan** *(Ending Chapter 1)* | Menuju Gerbang Kerajaan (`candiBentarMajapahit` / `kerajaan`) $\rightarrow$ Mohon masuk ke Penjaga Istana $\rightarrow$ Ditolak sebagai *"pengkhianat kerajaan"* $\rightarrow$ Cutscene penutup (Putri Sari melihat pengusiran $\rightarrow$ *Cliffhanger Chapter 2*). | Bersambung ke Babak II. |
