@@ -1239,8 +1239,25 @@ namespace Wirabaya.EditorTools
                 foreach (var tr in woodPrefab.GetComponentsInChildren<Transform>(true))
                     if (tr.name.IndexOf("VFX_Render_Particles", StringComparison.OrdinalIgnoreCase) >= 0) { woodHasVfx = true; break; }
             }
-            sb.Append($"\"spawnWoodHasAlwaysOnTopVfx\":{woodHasVfx.ToString().ToLower()}");
-            sb.Append("}");
+            sb.Append($"\"spawnWoodHasAlwaysOnTopVfx\":{woodHasVfx.ToString().ToLower()},");
+            var hangerComp = UnityEngine.Object.FindFirstObjectByType<GudangAxeHanger>(FindObjectsInactive.Include);
+            var swordComp = UnityEngine.Object.FindFirstObjectByType<GudangSwordPickup>(FindObjectsInactive.Include);
+            sb.Append("\"gudangDetail\":{");
+            if (hangerComp != null)
+            {
+                var hKids = new List<string>();
+                foreach (Transform ch in hangerComp.transform)
+                {
+                    var r = ch.GetComponentInChildren<Renderer>(true);
+                    hKids.Add($"{{\"name\":\"{Esc(ch.name)}\",\"activeSelf\":{ch.gameObject.activeSelf.ToString().ToLower()},\"hasRenderer\":{(r != null && r.enabled).ToString().ToLower()}}}");
+                }
+                sb.Append($"\"hangingAxeVisual\":\"{(hangerComp.hangingAxeVisual != null ? Esc(hangerComp.hangingAxeVisual.name) : "null")}\",\"hangerChildren\":[{string.Join(",", hKids)}],");
+            }
+            if (swordComp != null)
+            {
+                sb.Append($"\"swordVisual\":\"{(swordComp.swordVisual != null ? Esc(swordComp.swordVisual.name) : "null")}\",\"swordVisualActive\":{(swordComp.swordVisual != null && swordComp.swordVisual.activeSelf).ToString().ToLower()}");
+            }
+            sb.Append("}}");
             return sb.ToString();
         }
 

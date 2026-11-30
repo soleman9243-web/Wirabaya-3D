@@ -5069,3 +5069,41 @@ Sesi ini menyelesaikan seluruh 12 poin permintaan penyempurnaan pada scene `Asse
 - **Belum dijalankan (Play Mode):** Pengujian interaktif Play Mode (animasi pose jari `RuntimeFingerGripIK` pada kapak/pedang/kayu, hilangnya prompt pedang setelah `F`, efek parry `ParryIndicator` & stagger babi hutan, visual `DagingMentahDummy`->`DagingMatangDummy` di `TiangPembakaran`, serta perilaku lock rumah hingga bawa daging).
 
  
+
+---
+
+## 171. Perbaikan Referensi Visual Kapak Gantung (`GudangAxeHanger.hangingAxeVisual`) di Gudang
+
+### A. Akar Masalah
+- Pada `Alur1ExtendedWiring.SetupGudangHangerAndSwordPreserveUserEdits`, pencarian child `GantunganKapak` sebelumnya mencocokkan substring `"Kapak"` secara berurutan. Karena sibling `KaitKapak` berada di urutan sebelum `KapakPajangan`, `GudangAxeHanger.hangingAxeVisual` terikat ke `KaitKapak` (kait kecil) alih-alih `KapakPajangan` (model kapak gantung). Akibatnya, saat pemain menekan `F` untuk menggantung kapak (`TryHangAxe`), model kapak tidak muncul.
+
+### B. Perubahan
+- `Assets/Editor/Alur1ExtendedWiring.cs`: Memprioritaskan `GantunganKapak/KapakPajangan` dan mengecualikan bagian dudukan (`Kait`, `Papan`, `Hook`) saat mendeteksi visual kapak gantung, memastikan `PapanGantungan` & `KaitKapak` selalu aktif, memastikan `Renderer` pada `KapakPajangan` aktif (`enabled = true`), serta mengikat `GudangAxeHanger.hangingAxeVisual = KapakPajangan`.
+- `Assets/Editor/Quest1WiringTool.cs`: Menambahkan objek `gudangDetail` pada endpoint `InspectGudangAndCampfire()` untuk memantau target `hangingAxeVisual`, status aktif tiap child `GantunganKapak`, dan `swordVisual`.
+- Mengeksekusi `/setup_alur1_full` dan menyimpan `Assets/Alur/Alur 1.unity`.
+
+### C. Verifikasi
+- Inspeksi langsung via `/inspect_gudang_campfire` dan `/inspect_quest1` pasca `/setup_alur1_full`:
+  - `hangingAxeVisual`: `"KapakPajangan"`
+  - `PapanGantungan`: `activeSelf=true`, `hasRenderer=true`
+  - `KaitKapak`: `activeSelf=true`, `hasRenderer=true`
+  - `KapakPajangan`: `activeSelf=false` (tersembunyi sebelum kapak digantung, siap menyala saat `TryHangAxe()` / `LockAsPermanentDisplay()`), `hasRenderer=true`
+  - `GantunganKapak` tetap pada posisi editan user `(-437.71, 35.16, 24.32)` dan scene tersimpan (`isDirty: false`).
+- **Belum dijalankan (Play Mode):** Interaksi menggantung kapak langsung di Gudang saat Play Mode untuk melihat `KapakPajangan` muncul setelah tekan `F`.
+
+---
+
+## 172. Pemulihan Scene `Assets/Alur/Tutorial.unity` dari Merge Conflict Git LFS Pointer
+
+### A. Akar Masalah
+- Saat mencoba membuka `Assets/Alur/Tutorial.unity`, Unity memunculkan error *"File may be corrupted or was serialized with a newer version of Unity"* dengan Hierarchy kosong.
+- Hasil pengecekan file dan riwayat Git:
+  - `Assets/Alur/Tutorial.unity` hanya berukuran **291 bytes** dan berisi marker conflict pointer Git LFS (`<<<<<<< HEAD` vs `>>>>>>> 69d2dd83`) yang ikut ter-commit pada merge commit `91351552` (`Merge branch 'main' of https://github.com/soleman9243-web/Wirabaya-3D`, 27 Nov 2026).
+  - Pemindaian seluruh `Assets/` mengonfirmasi tidak ada file `.unity` atau aset LFS lain yang memiliki conflict marker maupun broken pointer.
+
+### B. Pemulihan & Verifikasi
+- Memulihkan `Assets/Alur/Tutorial.unity` dari commit terakhir milik author proyek `78953f26` (`Omnivor4`, 27 Nov 2026 09:48:20) dan objek cache lokal `.git/lfs/objects/6b/48/6b489bd4...`.
+- Verifikasi integritas file hasil pemulihan:
+  - Ukuran file kembali utuh **3.661.563 bytes** dengan header valid `%YAML 1.1` dan checksum SHA-256 persis `6b489bd4e08f562756a6866425b6d69240d06edb42d6451bd8447143e8f9f050` (berisi 784 GameObject termasuk `TUTORIAL GORUND`, `kerajaan`, `WirabayaTest`, `CampfireBuilder`, `ParryIndicator`, `RightParryCam`, dan `LeftParryCam`).
+  - Memicu `AssetDatabase.Refresh()` dan terkonfirmasi `Editor.log` mengimpor ulang `Assets/Alur/Tutorial.unity` tanpa error.
+- **Belum dijalankan (di Editor UI):** Pengguna perlu menekan **Reload** pada dialog modifikasi scene (atau membuka kembali `Assets/Alur/Tutorial.unity` dari Project window) agar scene tampil penuh di Hierarchy.

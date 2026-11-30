@@ -782,18 +782,30 @@ namespace Wirabaya.EditorTools
             if (existingHanger != null)
             {
                 hangerGo = existingHanger.gameObject;
-                // Cari child visual kapak yang sudah diatur user
+                // Pastikan papan & kait gantungan selalu aktif, lalu pilih visual kapak sebenarnya (bukan KaitKapak!)
+                Transform exactPajangan = existingHanger.Find("KapakPajangan");
+                if (exactPajangan != null) hangVisualGo = exactPajangan.gameObject;
+
                 foreach (Transform ch in existingHanger)
                 {
-                    if (ch.name.IndexOf("Kapak", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        ch.name.IndexOf("Pajangan", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        ch.name.IndexOf("Axe", StringComparison.OrdinalIgnoreCase) >= 0)
+                    string nm = ch.name;
+                    bool isMountPart = nm.IndexOf("Kait", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                       nm.IndexOf("Papan", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                       nm.IndexOf("Hook", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (isMountPart)
+                    {
+                        ch.gameObject.SetActive(true);
+                        continue;
+                    }
+                    if (hangVisualGo == null &&
+                        (nm.IndexOf("Pajangan", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         nm.IndexOf("Kapak", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         nm.IndexOf("Axe", StringComparison.OrdinalIgnoreCase) >= 0))
                     {
                         hangVisualGo = ch.gameObject;
-                        break;
                     }
                 }
-                actions.Add($"Preserved user GantunganKapak at {hangerGo.transform.position}");
+                actions.Add($"Preserved user GantunganKapak at {hangerGo.transform.position} (visual={(hangVisualGo != null ? hangVisualGo.name : "null")})");
             }
             else
             {
@@ -852,7 +864,18 @@ namespace Wirabaya.EditorTools
 
             var hangerComp = hangerGo.GetComponent<GudangAxeHanger>();
             if (hangerComp == null) hangerComp = hangerGo.AddComponent<GudangAxeHanger>();
-            if (hangVisualGo != null) hangerComp.hangingAxeVisual = hangVisualGo;
+            if (hangVisualGo != null)
+            {
+                hangerComp.hangingAxeVisual = hangVisualGo;
+                foreach (var r in hangVisualGo.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r != null) r.enabled = true;
+                }
+                if (!hangerComp.isAxeHung && !hangerComp.isLockedAsDisplay)
+                {
+                    hangVisualGo.SetActive(false);
+                }
+            }
             hangerComp.interactObject = hangerIo;
             UnityEventTools.AddVoidPersistentListener(hangerIo.onInteract, hangerComp.TryHangAxe);
             EditorUtility.SetDirty(hangerGo);
