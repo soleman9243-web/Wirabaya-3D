@@ -5107,3 +5107,17 @@ Sesi ini menyelesaikan seluruh 12 poin permintaan penyempurnaan pada scene `Asse
   - Ukuran file kembali utuh **3.661.563 bytes** dengan header valid `%YAML 1.1` dan checksum SHA-256 persis `6b489bd4e08f562756a6866425b6d69240d06edb42d6451bd8447143e8f9f050` (berisi 784 GameObject termasuk `TUTORIAL GORUND`, `kerajaan`, `WirabayaTest`, `CampfireBuilder`, `ParryIndicator`, `RightParryCam`, dan `LeftParryCam`).
   - Memicu `AssetDatabase.Refresh()` dan terkonfirmasi `Editor.log` mengimpor ulang `Assets/Alur/Tutorial.unity` tanpa error.
 - **Belum dijalankan (di Editor UI):** Pengguna perlu menekan **Reload** pada dialog modifikasi scene (atau membuka kembali `Assets/Alur/Tutorial.unity` dari Project window) agar scene tampil penuh di Hierarchy.
+
+---
+
+## 173. Merge Aman `origin/main` (`75b344d5`) via Git LFS & Re-aplikasi Wiring `Alur 1.unity`
+
+### A. Akar Masalah Saat Pull di GitHub Desktop
+- Saat melakukan *pull/merge* antara commit lokal (`39a0c880`) dan commit terbaru `origin/main` (`75b344d5` oleh `nauvalrafiv`), terjadi konflik pada 4 file Git LFS (`Assets/Alur/Alur 1.unity`, `Assets/Fonts/Caudex-Regular SDF.asset`, `Assets/Fonts/Cinzel-Bold SDF.asset`, `Assets/Fonts/JavaneseText SDF.asset`).
+- Pada dialog resolusi konflik GitHub Desktop, marker konflik teks `<<<<<<< HEAD ... >>>>>>>` sempat terdeteksi sebagai file resolved berukuran 293/291 bytes (`size 293`), yang jika dilanjutkan akan merusak `Alur 1.unity` menjadi pointer rusak seperti kejadian `Tutorial.unity` sebelumnya.
+
+### B. Tindakan & Verifikasi
+1. Setelah `Abort merge`, objek LFS dari `origin/main` (`75b344d5`) di-fetch dan `Assets/CameraBlend/AllBlend.asset` dinormalisasi ke pointer Git LFS (4.591 bytes).
+2. Menjalankan merge bersih memakai `git-lfs.exe` (`3.8.1`), mengambil versi biner utuh `origin/main` pada keempat file LFS yang berkonflik (menyertakan perbaikan `DialogueManager`, `ChoiceWallDetector`, `EnemyBoar.prefab`, `Enemy_Frictionless.physicMaterial`, `BoarBossAI`, `EnemyPatrol`, dan `ThirdPersonController`) menghasilkan commit merge `a5075c29` dengan seluruh pointer terverifikasi valid (tanpa `<<<<<<<`).
+3. Memperkuat `Assets/Editor/Quest1WiringTool.cs` (`ApplyAlur1FullSetup()`) agar selalu menargetkan/membuka `Assets/Alur/Alur 1.unity` sebelum menjalankan wiring.
+4. Kompilasi seluruh skrip hasil merge bersih, eksekusi `/setup_alur1_full` berhasil menyimpan `Assets/Alur/Alur 1.unity` (`isDirty: False`), serta `/inspect_gudang_campfire` dan `/inspect_cameras_nenek` mengonfirmasi `hangingAxeVisual: "KapakPajangan"`, `Tutorial.unity` tetap utuh (`3.661.563 bytes`), dan seluruh flag `extendedCheck` aktif.

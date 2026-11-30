@@ -1276,6 +1276,16 @@ namespace Wirabaya.EditorTools
             if (!scene.IsValid())
                 return "{\"status\":\"error\",\"error\":\"Scene aktif tidak valid.\"}";
 
+            const string targetScenePath = "Assets/Alur/Alur 1.unity";
+            if (!string.Equals(scene.path, targetScenePath, StringComparison.OrdinalIgnoreCase))
+            {
+                if (scene.isDirty)
+                    return "{\"status\":\"error\",\"error\":\"Scene aktif (" + Esc(scene.name) + ") belum disimpan. Simpan atau buka Assets/Alur/Alur 1.unity terlebih dahulu.\"}";
+                scene = EditorSceneManager.OpenScene(targetScenePath, OpenSceneMode.Single);
+                if (!scene.IsValid())
+                    return "{\"status\":\"error\",\"error\":\"Gagal membuka Assets/Alur/Alur 1.unity.\"}";
+            }
+
             var actions = new List<string>();
             int undoGroup = Undo.GetCurrentGroup();
             Undo.SetCurrentGroupName("Setup Alur 1 Full Flow");
