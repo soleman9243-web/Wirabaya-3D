@@ -1794,8 +1794,11 @@ namespace StarterAssets
             // Cek tag Enemy atau layer Enemy agar tidak mempengaruhi tanjakan normal.
             if (hit.normal.y > 0.1f && hit.normal.y < 0.95f) // 0.95 = hampir datar (lantai), 0.1-0.95 = tepi/slope
             {
-                // Hanya berlaku jika objek yang ditabrak adalah enemy (bukan terrain/wall)
-                bool isEnemy = hit.gameObject.CompareTag("Enemy") || hit.gameObject.CompareTag("Boss");
+                // Hanya berlaku jika objek yang ditabrak adalah enemy/boss (cek layer 9/10 atau nama tag tanpa throw exception)
+                bool isEnemy = hit.gameObject.layer == 9
+                    || hit.gameObject.layer == 10
+                    || string.Equals(hit.gameObject.tag, "Enemy", System.StringComparison.Ordinal)
+                    || string.Equals(hit.gameObject.tag, "Boss", System.StringComparison.Ordinal);
                 if (isEnemy && Grounded && !_input.jump)
                 {
                     // Paksa verticalVelocity ke bawah agar player tidak terangkat

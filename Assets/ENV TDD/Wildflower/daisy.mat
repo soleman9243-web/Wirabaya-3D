@@ -21,7 +21,6 @@ Material:
     RenderType: Opaque
   disabledShaderPasses:
   - MOTIONVECTORS
-  - ShadowCaster
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3

@@ -246,6 +246,38 @@ public static class LiveSocketBridge
             {
                 jsonResponse = Wirabaya.EditorTools.Quest1WiringTool.InspectGudangAndCampfire();
             }
+            else if (req.Path == "/setup_tutorial_full")
+            {
+                jsonResponse = Wirabaya.EditorTools.TutorialSceneWiringTool.ApplyTutorialFullSetup();
+            }
+            else if (req.Path == "/inspect_tutorial")
+            {
+                jsonResponse = Wirabaya.EditorTools.TutorialSceneWiringTool.InspectTutorialScene();
+            }
+            else if (req.Path == "/restore_tutorial_lighting")
+            {
+                jsonResponse = Wirabaya.EditorTools.TutorialSceneWiringTool.RestoreOriginalLightingOnly();
+            }
+            else if (req.Path == "/inspect_guard_assets")
+            {
+                jsonResponse = Wirabaya.EditorTools.GuardSetupTool.InspectGuardAssets();
+            }
+            else if (req.Path == "/configure_guard_rigs")
+            {
+                jsonResponse = Wirabaya.EditorTools.GuardSetupTool.ConfigureGuardRigsAndSample();
+            }
+            else if (req.Path == "/inspect_guard_skeletons")
+            {
+                jsonResponse = Wirabaya.EditorTools.GuardSetupTool.InspectGuardSkeletons();
+            }
+            else if (req.Path == "/setup_guard_full")
+            {
+                jsonResponse = Wirabaya.EditorTools.GuardSetupTool.SetupGuardFull();
+            }
+            else if (req.Path == "/verify_guard_setup")
+            {
+                jsonResponse = Wirabaya.EditorTools.GuardSetupTool.VerifyGuardPrefabAndScene();
+            }
             else if (req.Path == "/execute")
             {
                 jsonResponse = HandleGenericExecute(req.Body);
