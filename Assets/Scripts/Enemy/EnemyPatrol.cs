@@ -361,10 +361,20 @@ public class EnemyPatrol : MonoBehaviour
                 // Target posisi lunge: 1 meter di depan player agar pedang pas kena dan tidak nembus badan
                 Vector3 directionToPlayer = (enemyAI.player.position - transform.position).normalized;
                 directionToPlayer.y = 0;
-                Vector3 targetLungePos = enemyAI.player.position - (directionToPlayer * 1.0f);
-                
-                // Slide mulus mendekati player
-                agent.Move((targetLungePos - transform.position) * (Time.deltaTime * 6f));
+                directionToPlayer.Normalize();
+
+                // FIX: Paksa targetLungePos tetap di Y babi sendiri (bukan Y player)
+                // Ini mencegah dorongan vertikal ke player jika ada perbedaan ketinggian kecil
+                Vector3 targetLungePos = new Vector3(
+                    enemyAI.player.position.x - directionToPlayer.x * 1.0f,
+                    transform.position.y,
+                    enemyAI.player.position.z - directionToPlayer.z * 1.0f
+                );
+
+                // Slide hanya horizontal, paksa Y = 0
+                Vector3 moveDir = targetLungePos - transform.position;
+                moveDir.y = 0f;
+                agent.Move(moveDir * (Time.deltaTime * 6f));
             }
             
             FaceTarget(enemyAI.player.position);

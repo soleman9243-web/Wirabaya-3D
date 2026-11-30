@@ -24,6 +24,13 @@ public class ChoiceWallDetector : MonoBehaviour
     void Awake()
     {
         backCamera = GetComponent<CinemachineVirtualCameraBase>();
+
+        // Auto-find player jika belum diisi di Inspector
+        if (playerTransform == null)
+        {
+            GameObject p = GameObject.FindGameObjectWithTag("Player");
+            if (p != null) playerTransform = p.transform;
+        }
     }
 
     void Update()
@@ -33,43 +40,64 @@ public class ChoiceWallDetector : MonoBehaviour
         // Script ini hanya bekerja jika kamera belakang sedang diaktifkan oleh DialogueManager
         if (backCamera.Priority > 0)
         {
+            // Auto-find player jika hilang/belum terisi
+            if (playerTransform == null)
+            {
+                GameObject p = GameObject.FindGameObjectWithTag("Player");
+                if (p != null) playerTransform = p.transform;
+            }
+
             bool isBlocked = false;
 
-            // Cek tabrakan dari arah kamera menuju tubuh Player
             if (playerTransform != null)
             {
-                // Gunakan posisi player + sedikit offset ke atas (misal setinggi dada) agar tidak menabrak lantai
+                // Titik target di dada player
                 Vector3 targetPos = playerTransform.position + Vector3.up * 1.2f;
                 Vector3 camPos = transform.position;
                 Vector3 dirToTarget = (targetPos - camPos).normalized;
                 float distToTarget = Vector3.Distance(camPos, targetPos);
 
-                RaycastHit hit;
-                // Tarik garis (Raycast) dari KAMERA ke TARGET (untuk mencegah bug jika target berada di dalam tembok)
-                if (Physics.Raycast(camPos, dirToTarget, out hit, distToTarget, obstacleLayer))
+                // Berhenti sedikit sebelum menyentuh player agar tidak menabrak collider tubuh player sendiri
+                float checkDistance = Mathf.Max(0.1f, distToTarget - 0.35f);
+
+                // Gunakan RaycastAll untuk menyaring trigger dan collider milik player sendiri
+                RaycastHit[] hits = Physics.RaycastAll(camPos, dirToTarget, checkDistance, obstacleLayer, QueryTriggerInteraction.Ignore);
+
+                foreach (var hit in hits)
                 {
+                    // Lewati jika yang tertabrak adalah trigger atau bagian dari tubuh player
+                    if (hit.collider.isTrigger) continue;
+                    if (hit.transform == playerTransform || hit.transform.IsChildOf(playerTransform)) continue;
+
+                    // Benar-benar ada tembok fisik yang menghalangi pandangan kamera ke player
                     isBlocked = true;
+                    Debug.Log($"[ChoiceWallDetector] Kamera terhalang oleh: {hit.collider.gameObject.name} (Layer: {LayerMask.LayerToName(hit.collider.gameObject.layer)}). Beralih ke FrontChoiceCam.");
+                    break;
                 }
+
+                // Debug visual di Scene View (Hijau = Aman/MainChoice, Merah = Terhalang/FrontChoice)
+                Debug.DrawLine(camPos, targetPos, isBlocked ? Color.red : Color.green);
             }
 
             if (isBlocked)
             {
-                // Jika terhalang tembok, buat kamera depan "mengalahkan" kamera belakang
+                // Jika BENAR-BENAR ada tembok, kamera depan aktif mengalahkan kamera belakang
                 frontCamera.Priority = backCamera.Priority + 1;
                 if (mainCanvas != null) mainCanvas.SetActive(false);
                 if (frontCanvas != null) frontCanvas.SetActive(true);
             }
             else
             {
-                // Jika aman, matikan kamera depan
+                // JIKA TIDAK ADA TEMBOK: Main Choice Cam (belakang) SELALU yang menyala!
                 frontCamera.Priority = 0;
+                backCamera.Priority = 20; // Pastikan kamera belakang tetap prioritas tertinggi
                 if (mainCanvas != null) mainCanvas.SetActive(true);
                 if (frontCanvas != null) frontCanvas.SetActive(false);
             }
         }
         else
         {
-            // Jika kamera belakang mati (Priority 0), pastikan kamera depan dan UI juga mati
+            // Jika dialog tidak aktif (Priority 0), matikan kamera depan dan UI
             frontCamera.Priority = 0;
             if (mainCanvas != null) mainCanvas.SetActive(false);
             if (frontCanvas != null) frontCanvas.SetActive(false);

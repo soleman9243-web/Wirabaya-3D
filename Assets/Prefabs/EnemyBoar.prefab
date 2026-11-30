@@ -868,6 +868,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 94d4e5f1f18739b4ebd76140abac7831, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyWeapon
+  damage: 6
+  hitCooldown: 0.85
 --- !u!1 &1731388642195427544
 GameObject:
   m_ObjectHideFlags: 0
@@ -1234,7 +1236,7 @@ Rigidbody:
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
   m_UseGravity: 1
-  m_IsKinematic: 0
+  m_IsKinematic: 1
   m_Interpolate: 0
   m_Constraints: 90
   m_CollisionDetection: 0
@@ -1245,7 +1247,7 @@ BoxCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2728403691209935314}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: eb3ecea92f84af8479b87d21cb07def3, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -2696,6 +2698,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 94d4e5f1f18739b4ebd76140abac7831, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyWeapon
+  damage: 6
+  hitCooldown: 0.85
 --- !u!1 &7689911590163709597
 GameObject:
   m_ObjectHideFlags: 0

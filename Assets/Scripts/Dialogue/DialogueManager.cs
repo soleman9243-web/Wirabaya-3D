@@ -43,6 +43,8 @@ public class DialogueManager : MonoBehaviour
     private CinemachineVirtualCameraBase currentNPCCam;
     private CinemachineVirtualCameraBase currentPlayerCam;
     private CinemachineVirtualCameraBase currentChoiceCam;
+    private CinemachineVirtualCameraBase playerFollowCam;
+    private int savedPlayerFollowPriority = 10;
     private CinemachineVirtualCameraBase activeCam;
 
     private StarterAssetsInputs playerInputs;
@@ -137,6 +139,26 @@ public class DialogueManager : MonoBehaviour
             foreach (var panel in choicePanels) if (panel) panel.SetActive(false);
         }
 
+        // Cari PlayerFollowCamera dan matikan prioritasnya selama dialog agar tidak ikut campur
+        if (playerFollowCam == null)
+        {
+            var allVcams = FindObjectsByType<CinemachineVirtualCameraBase>(FindObjectsSortMode.None);
+            foreach (var v in allVcams)
+            {
+                if (v.gameObject.name == "PlayerFollowCamera" || v.CompareTag("PlayerCamera"))
+                {
+                    playerFollowCam = v;
+                    break;
+                }
+            }
+        }
+
+        if (playerFollowCam != null)
+        {
+            savedPlayerFollowPriority = playerFollowCam.Priority > 0 ? playerFollowCam.Priority : 10;
+            playerFollowCam.Priority = 0; // Kunci ke 0 agar dialog camera 100% murni memegang kontrol!
+        }
+
         // Cari player inputs & controller jika belum ada
         if (playerInputs == null)
         {
@@ -145,6 +167,25 @@ public class DialogueManager : MonoBehaviour
             if (playerController != null)
             {
                 playerAnimator = playerController.GetComponent<Animator>();
+            }
+        }
+
+        // AUTO-FIX: Hapus dummy CinemachineVirtualCamera di PlayerArmature jika ada!
+        // Jika PlayerArmature punya VCam, Cinemachine menganggap DialogueCam & ChoiceCam sebagai SLAVE dan mengabaikannya.
+        if (playerController != null)
+        {
+            var dummyVcam = playerController.GetComponent<CinemachineVirtualCameraBase>();
+            if (dummyVcam != null)
+            {
+                Debug.LogWarning($"[DialogueManager] Menghapus dummy VCam di {playerController.gameObject.name} agar DialogueCam & ChoiceCam terdaftar di Cinemachine!");
+                DestroyImmediate(dummyVcam);
+
+                // Beritahu semua kamera anak bahwa parent sudah bersih sehingga langsung terdaftar di CinemachineCore
+                var childVcams = playerController.GetComponentsInChildren<CinemachineVirtualCameraBase>(true);
+                foreach (var cv in childVcams)
+                {
+                    cv.SendMessage("OnTransformParentChanged", SendMessageOptions.DontRequireReceiver);
+                }
             }
         }
 
@@ -460,6 +501,7 @@ public class DialogueManager : MonoBehaviour
         if (currentNPCCam) currentNPCCam.Priority = 0;
         if (currentPlayerCam) currentPlayerCam.Priority = 0;
         if (currentChoiceCam) currentChoiceCam.Priority = 0;
+        if (playerFollowCam) playerFollowCam.Priority = 0; // Pastikan PlayerFollowCamera selalu 0 selama dialog
         
         // Priority 20 to override the Player's camera
         if (camID == "NPC" && currentNPCCam != null)
@@ -484,6 +526,13 @@ public class DialogueManager : MonoBehaviour
 
         // === DEBUG: Lacak SEMUA kamera via CinemachineCore ===
         Debug.Log($"[SwitchCamera] camID={camID} | activeCam={(activeCam != null ? activeCam.name : "NULL")} | priority={(activeCam != null ? activeCam.Priority : -1)}");
+        
+        if (activeCam != null)
+        {
+            Transform p = activeCam.transform.parent;
+            bool hasParentVcam = p != null && p.GetComponent<CinemachineVirtualCameraBase>() != null;
+            Debug.Log($"[SwitchCamera] activeCam '{activeCam.name}': Parent='{(p != null ? p.name : "ROOT")}', ParentHasVCam={hasParentVcam}, isActiveAndEnabled={activeCam.isActiveAndEnabled}");
+        }
         
         // Pakai CinemachineCore untuk list semua kamera (satu per baris agar tidak terpotong)
         int vcamCount = CinemachineCore.Instance.VirtualCameraCount;
@@ -552,6 +601,14 @@ public class DialogueManager : MonoBehaviour
         if (playerController != null)
         {
             playerController.enabled = true;
+            // Selaraskan sudut PlayerFollowCamera menghadap ke depan player agar kamera tidak miring/aneh saat selesai dialog
+            playerController.SetCameraTargetAngles(playerController.transform.eulerAngles.y, 0f);
+        }
+
+        // Kembalikan prioritas PlayerFollowCamera setelah dialog selesai
+        if (playerFollowCam != null)
+        {
+            playerFollowCam.Priority = savedPlayerFollowPriority > 0 ? savedPlayerFollowPriority : 10;
         }
 
         onDialogueComplete?.Invoke();
