@@ -5069,3 +5069,195 @@ Sesi ini menyelesaikan seluruh 12 poin permintaan penyempurnaan pada scene `Asse
 - **Belum dijalankan (Play Mode):** Pengujian interaktif Play Mode (animasi pose jari `RuntimeFingerGripIK` pada kapak/pedang/kayu, hilangnya prompt pedang setelah `F`, efek parry `ParryIndicator` & stagger babi hutan, visual `DagingMentahDummy`->`DagingMatangDummy` di `TiangPembakaran`, serta perilaku lock rumah hingga bawa daging).
 
  
+
+---
+
+## 171. Perbaikan Referensi Visual Kapak Gantung (`GudangAxeHanger.hangingAxeVisual`) di Gudang
+
+### A. Akar Masalah
+- Pada `Alur1ExtendedWiring.SetupGudangHangerAndSwordPreserveUserEdits`, pencarian child `GantunganKapak` sebelumnya mencocokkan substring `"Kapak"` secara berurutan. Karena sibling `KaitKapak` berada di urutan sebelum `KapakPajangan`, `GudangAxeHanger.hangingAxeVisual` terikat ke `KaitKapak` (kait kecil) alih-alih `KapakPajangan` (model kapak gantung). Akibatnya, saat pemain menekan `F` untuk menggantung kapak (`TryHangAxe`), model kapak tidak muncul.
+
+### B. Perubahan
+- `Assets/Editor/Alur1ExtendedWiring.cs`: Memprioritaskan `GantunganKapak/KapakPajangan` dan mengecualikan bagian dudukan (`Kait`, `Papan`, `Hook`) saat mendeteksi visual kapak gantung, memastikan `PapanGantungan` & `KaitKapak` selalu aktif, memastikan `Renderer` pada `KapakPajangan` aktif (`enabled = true`), serta mengikat `GudangAxeHanger.hangingAxeVisual = KapakPajangan`.
+- `Assets/Editor/Quest1WiringTool.cs`: Menambahkan objek `gudangDetail` pada endpoint `InspectGudangAndCampfire()` untuk memantau target `hangingAxeVisual`, status aktif tiap child `GantunganKapak`, dan `swordVisual`.
+- Mengeksekusi `/setup_alur1_full` dan menyimpan `Assets/Alur/Alur 1.unity`.
+
+### C. Verifikasi
+- Inspeksi langsung via `/inspect_gudang_campfire` dan `/inspect_quest1` pasca `/setup_alur1_full`:
+  - `hangingAxeVisual`: `"KapakPajangan"`
+  - `PapanGantungan`: `activeSelf=true`, `hasRenderer=true`
+  - `KaitKapak`: `activeSelf=true`, `hasRenderer=true`
+  - `KapakPajangan`: `activeSelf=false` (tersembunyi sebelum kapak digantung, siap menyala saat `TryHangAxe()` / `LockAsPermanentDisplay()`), `hasRenderer=true`
+  - `GantunganKapak` tetap pada posisi editan user `(-437.71, 35.16, 24.32)` dan scene tersimpan (`isDirty: false`).
+- **Belum dijalankan (Play Mode):** Interaksi menggantung kapak langsung di Gudang saat Play Mode untuk melihat `KapakPajangan` muncul setelah tekan `F`.
+
+---
+
+## 172. Pemulihan Scene `Assets/Alur/Tutorial.unity` dari Merge Conflict Git LFS Pointer
+
+### A. Akar Masalah
+- Saat mencoba membuka `Assets/Alur/Tutorial.unity`, Unity memunculkan error *"File may be corrupted or was serialized with a newer version of Unity"* dengan Hierarchy kosong.
+- Hasil pengecekan file dan riwayat Git:
+  - `Assets/Alur/Tutorial.unity` hanya berukuran **291 bytes** dan berisi marker conflict pointer Git LFS (`<<<<<<< HEAD` vs `>>>>>>> 69d2dd83`) yang ikut ter-commit pada merge commit `91351552` (`Merge branch 'main' of https://github.com/soleman9243-web/Wirabaya-3D`, 27 Nov 2026).
+  - Pemindaian seluruh `Assets/` mengonfirmasi tidak ada file `.unity` atau aset LFS lain yang memiliki conflict marker maupun broken pointer.
+
+### B. Pemulihan & Verifikasi
+- Memulihkan `Assets/Alur/Tutorial.unity` dari commit terakhir milik author proyek `78953f26` (`Omnivor4`, 27 Nov 2026 09:48:20) dan objek cache lokal `.git/lfs/objects/6b/48/6b489bd4...`.
+- Verifikasi integritas file hasil pemulihan:
+  - Ukuran file kembali utuh **3.661.563 bytes** dengan header valid `%YAML 1.1` dan checksum SHA-256 persis `6b489bd4e08f562756a6866425b6d69240d06edb42d6451bd8447143e8f9f050` (berisi 784 GameObject termasuk `TUTORIAL GORUND`, `kerajaan`, `WirabayaTest`, `CampfireBuilder`, `ParryIndicator`, `RightParryCam`, dan `LeftParryCam`).
+  - Memicu `AssetDatabase.Refresh()` dan terkonfirmasi `Editor.log` mengimpor ulang `Assets/Alur/Tutorial.unity` tanpa error.
+- **Belum dijalankan (di Editor UI):** Pengguna perlu menekan **Reload** pada dialog modifikasi scene (atau membuka kembali `Assets/Alur/Tutorial.unity` dari Project window) agar scene tampil penuh di Hierarchy.
+
+---
+
+## 173. Merge Aman `origin/main` (`75b344d5`) via Git LFS & Re-aplikasi Wiring `Alur 1.unity`
+
+### A. Akar Masalah Saat Pull di GitHub Desktop
+- Saat melakukan *pull/merge* antara commit lokal (`39a0c880`) dan commit terbaru `origin/main` (`75b344d5` oleh `nauvalrafiv`), terjadi konflik pada 4 file Git LFS (`Assets/Alur/Alur 1.unity`, `Assets/Fonts/Caudex-Regular SDF.asset`, `Assets/Fonts/Cinzel-Bold SDF.asset`, `Assets/Fonts/JavaneseText SDF.asset`).
+- Pada dialog resolusi konflik GitHub Desktop, marker konflik teks `<<<<<<< HEAD ... >>>>>>>` sempat terdeteksi sebagai file resolved berukuran 293/291 bytes (`size 293`), yang jika dilanjutkan akan merusak `Alur 1.unity` menjadi pointer rusak seperti kejadian `Tutorial.unity` sebelumnya.
+
+### B. Tindakan & Verifikasi
+1. Setelah `Abort merge`, objek LFS dari `origin/main` (`75b344d5`) di-fetch dan `Assets/CameraBlend/AllBlend.asset` dinormalisasi ke pointer Git LFS (4.591 bytes).
+2. Menjalankan merge bersih memakai `git-lfs.exe` (`3.8.1`), mengambil versi biner utuh `origin/main` pada keempat file LFS yang berkonflik (menyertakan perbaikan `DialogueManager`, `ChoiceWallDetector`, `EnemyBoar.prefab`, `Enemy_Frictionless.physicMaterial`, `BoarBossAI`, `EnemyPatrol`, dan `ThirdPersonController`) menghasilkan commit merge `a5075c29` dengan seluruh pointer terverifikasi valid (tanpa `<<<<<<<`).
+3. Memperkuat `Assets/Editor/Quest1WiringTool.cs` (`ApplyAlur1FullSetup()`) agar selalu menargetkan/membuka `Assets/Alur/Alur 1.unity` sebelum menjalankan wiring.
+4. Kompilasi seluruh skrip hasil merge bersih, eksekusi `/setup_alur1_full` berhasil menyimpan `Assets/Alur/Alur 1.unity` (`isDirty: False`), serta `/inspect_gudang_campfire` dan `/inspect_cameras_nenek` mengonfirmasi `hangingAxeVisual: "KapakPajangan"`, `Tutorial.unity` tetap utuh (`3.661.563 bytes`), dan seluruh flag `extendedCheck` aktif.
+
+---
+
+## 174. Pembangunan Alur Prolog Lengkap di `Assets/Alur/Tutorial.unity` (Menyamakan & Mengembangkan `Tutorial_Playground` dengan `SENSEI` Berpindah + 3 Guard Samsak + Pengganggu Nyusun)
+
+### A. Ringkasan Perubahan
+- Merombak `Assets/Alur/Tutorial.unity` mengikuti struktur `Assets/Scenes/Tutorial_Playground.unity` sambil mempertahankan `Assets/Alur/Alur 1.unity` tetap terpisah (dengan pengaman scene target eksplisit).
+- Menambahkan uji fitur lengkap bertahap dan kontrol pemain:
+  1. **Briefing `SENSEI_Pos1`** (`[F]`, mempertahankan posisi manual & skala `0.3832389`, `Npc_Animator 1`, `Warrior Idle (1)Avatar`, membersihkan cabang dialog placeholder `"aaa"`).
+  2. **Tes Gerak Dasar Berurutan** via `TutorialFeatureCoach.cs`: **WASD** (berjalan) $ightarrow$ **Sprint (`Left Shift`)** (berlari) $ightarrow$ **Jump (`Space`)** (lompat), disertai kartu petunjuk UI `TutorialHintCard` berfont `Cinzel-Bold` & `Caudex-Regular`.
+  3. **Tes Parkour 5 Tahapan**: Memasang `QuestTriggerArea` (`obj_Tut_Parkour`, target `5`) + beacon visual di `Obstacle1`–`Obstacle5` pada `TUTORIAL GORUND`.
+  4. **Tes Nyusun Api Unggun + Guard Pengganggu**: Memindahkan `CampfireBuilder` ke `(-189.00, 57.17, 386.50)`, menambahkan `SphereCollider` trigger & menyamakan jumlah target kayu dengan `woodPieces.Length` (`8` kayu `TutorialWood_1..8` dengan `Item_WoodTutorial`), serta menempatkan `Guard_Pengganggu` (`Enemy.prefab` + `TutorialNyusunDisruptor.cs`) berpatroli di sekitar tumpukan kayu/api unggun.
+  5. **Pos `SENSEI_Pos2` $ightarrow$ Stealth Takedown (`[E]`)**: `Guard_Stealth` (`Enemy.prefab`, `MannequinVisionRenderer` kerucut merah) di `(-200, 57.17, 372)`.
+  6. **Pos `SENSEI_Pos3` $ightarrow$ Tarik Pedang `[R]` & Parry `[Klik Kanan]`**: Menonaktifkan `SnapTrapSkill` (agar tombol `R` tidak bentrok), memasang `SwordInHand` (`medievalSword`), sarung pinggang kiri, `RuntimeFingerGripIK`, dan `ParryIndicator` (`INDICATOR UI@2x.png`), serta memperbaiki petunjuk tombol ke `[Klik Kanan]`.
+  7. **Pos `SENSEI_Pos4` $ightarrow$ Battle 3 Guard Samsak + Skill**: Memasang **3 Guard** (`Guard_Battle_1..3` memakai `Enemy.prefab` dari Playground) dengan coaching seluruh kontrol tempur (**Quick Attack** `[Klik Kiri]`, **Heavy** `[Tahan Klik Kiri]`, **Parry** `[Klik Kanan]`, **Lock** `[Tab]`, **Charge Mana** `[C]`, **Skill Buaya** `[B]`, **Awakening** `[V]`).
+  8. **Pos `SENSEI_Pos5` $ightarrow$ Transisi ke `Alur 1`**: Mendaftarkan `Assets/Alur/Tutorial.unity` dan `Assets/Alur/Alur 1.unity` ke `EditorBuildSettings`, memasang `ScreenFader`/`FadePanel`, dan menghubungkan `QuestManager.onAllQuestsCompleted` $ightarrow$ `GameSceneManager.ChangeScene("Alur 1")`.
+
+### B. Daftar File Baru & Diubah
+| Komponen | Lokasi File | Keterangan | Status |
+| :--- | :--- | :--- | :--- |
+| **Coaching & Input Test** | `Assets/Scripts/Tutorial/TutorialFeatureCoach.cs` | Uji input nyata WASD, Sprint, Jump + hint UI seluruh fitur & proteksi softlock HP | Compiled (`0` error) |
+| **Pengganggu Nyusun** | `Assets/Scripts/Tutorial/TutorialNyusunDisruptor.cs` | Patroli Guard pengganggu saat kumpul/susun kayu + auto-mundur setelah api selesai | Compiled (`0` error) |
+| **Editor Builder** | `Assets/Editor/TutorialSceneWiringTool.cs`, `LiveSocketBridge.cs` | Menu `Setup Tutorial Full Flow` & rute `/setup_tutorial_full` + share helper di `Alur1ExtendedWiring.cs` | Compiled (`0` error) |
+| **Quest & Dialog Data** | `Assets/ScriptableObject/Quests/Tutorial/Q_Tutorial_Prolog.asset`, `Dialogue/Tutorial/D_Sensei_1..5.asset`, `Items/Tutorial/Item_WoodTutorial.asset` | 14 objektif berurutan + 5 dialog Sensei | Created & Wired |
+| **Scene & Build Settings** | `Assets/Alur/Tutorial.unity`, `ProjectSettings/EditorBuildSettings.asset` | Dijalankan `/setup_tutorial_full`, bake Volume NavMesh, tersimpan bersih (`isDirty: False`) | Saved |
+
+### C. Verifikasi
+- Inspeksi `/setup_tutorial_full` & `/inspect_quest1` pada `Assets/Alur/Tutorial.unity` mengonfirmasi: `isDirty: False`, `autoStart: Q_Tutorial_Prolog`, `onAllQuestsCompleted: GameSceneManager.ChangeScene("Alur 1")`, `SENSEI_Pos1..5` & seluruh `Guard` berada tepat di lantai (`y = 57.131..57.167`), `TutorialWood_1..8` sejajar ground (`y = 57.386`), `CampfireBuilder` terpasang trigger sphere & `woodPieces = 8`, serta Volume `NavMeshSurface` ter-bake pada `TUTORIAL GORUND`.
+- **Belum dijalankan (Play Mode):** Uji coba interaktif Play Mode alur Tutorial lengkap (WASD $ightarrow$ Sprint $ightarrow$ Jump $ightarrow$ 5 Obstacle Parkour $ightarrow$ Nyusun + Guard Pengganggu $ightarrow$ Stealth `[E]` $ightarrow$ Parry `[R]+[Klik Kanan]` $ightarrow$ 3 Guard Battle + Skill $ightarrow$ fade ke `Alur 1`) serta penggantian model Guard placeholder ke aset Guard final setelah dikirim.
+
+---
+
+## 175. Perbaikan Error Tag `Enemy`/`Boss`, Pembersihan Tampilan Awal Scene `Tutorial`, dan Penyesuaian Urutan Alur `Parry → Stealth → Combat`
+
+### A. Ringkasan Perubahan
+- **Perbaikan Error Tag (`Tag: Enemy is not defined.` & `Tag: Boss is not defined.`):**
+  - Menambahkan tag `Enemy` dan `Boss` ke `ProjectSettings/TagManager.asset` (sebelumnya hanya terdaftar sebagai Physics Layer `9` dan `10`).
+  - Memperkuat pengecekan anti-climb pada `Assets/StarterAssets/ThirdPersonController/Scripts/ThirdPersonController.cs` (`OnControllerColliderHit`) dengan layer `9`/`10` serta `string.Equals(hit.gameObject.tag, ...)` agar tidak melempar exception meski tag belum ada.
+- **Pembersihan Visual Awal Scene `Tutorial` (Edit Mode & Awal Main):**
+  - Menambahkan `EnsureSwordStartsLocked()` pada `Assets/Editor/TutorialSceneWiringTool.cs` untuk menonaktifkan kedua objek kapak `kapaks (1)` serta `SwordInHand` di dalam `mixamorig:RightHand` sehingga Wirabaya tidak memegang kapak di awal Tutorial.
+  - Menyembunyikan kartu petunjuk `TutorialHintCard` pada pembuatan awal (`root.SetActive(false)` di `TutorialFeatureCoach.EnsureHintCard` & nonaktif di scene) serta selama fase objektif `obj_Tut_Bicara1` (`TutorialFeatureCoach.Update` & `RefreshHintDisplay`).
+  - Menghapus pembuatan primitif silinder kuning `Marker` pada `SetupParkourObstacles` di `TutorialSceneWiringTool.cs`.
+- **Penyesuaian Urutan Alur Tutorial & Pengarahan Non-Eksplisit:**
+  - Mengubah deskripsi objektif pembuka `obj_Tut_Bicara1` menjadi non-eksplisit (`"Temui sosok pengawal di depan"`).
+  - Menata ulang urutan tantangan Tutorial di `Q_Tutorial_Prolog.asset`, `D_Sensei_1..5.asset`, `QuestVisibilityToggler` stasiun `SENSEI_Pos1..5`, serta `Guard_Parry`/`Guard_Stealth`/`Guard_Battle_1..3` menjadi:
+    `Bicara Sensei (non-eksplisit)` → `WASD` → `Sprint` → `Jump` → `Parkour 5 Obstacle` → `Nyusun 8 Kayu (Guard Pengganggu)` → `Parry ([R] + [Klik Kanan])` → `Stealth ([E])` → `Combat 3 Guard Samsak (Attack, Heavy, Parry, [Tab] Lock, Skill [C]/[B]/[V])` → `Sensei_Pos5` → Transisi ke `Alur 1`.
+
+### B. Daftar File Diubah
+| Komponen | Lokasi File | Perubahan Utama | Status |
+| :--- | :--- | :--- | :--- |
+| **Project Tags** | `ProjectSettings/TagManager.asset` | Registrasi tag `Enemy` & `Boss` | Saved |
+| **Anti-Climb Tag Guard** | `Assets/StarterAssets/ThirdPersonController/Scripts/ThirdPersonController.cs` | Ganti `CompareTag("Enemy"/"Boss")` dengan cek layer `9`/`10` & `string.Equals` | Compiled (`0` error) |
+| **Tutorial Coach UI** | `Assets/Scripts/Tutorial/TutorialFeatureCoach.cs` | Sembunyikan `TutorialHintCard` saat awal/objektif `obj_Tut_Bicara1`; ubah urutan hint ke `Parry → Stealth → Battle` | Compiled (`0` error) |
+| **Tutorial Scene Builder** | `Assets/Editor/TutorialSceneWiringTool.cs` | Nonaktifkan `kapaks (1)`, sembunyikan `TutorialHintCard`, hapus `Marker` silinder, tukar urutan `Parry → Stealth` & deskripsi non-eksplisit | Compiled & Executed |
+| **Quest, Dialog & Scene** | `Assets/ScriptableObject/Quests/Tutorial/Q_Tutorial_Prolog.asset`, `Dialogue/Tutorial/D_Sensei_1..5.asset`, `Assets/Alur/Tutorial.unity` | Re-run `/setup_tutorial_full` dengan 14 objektif berurutan & 21 `QuestVisibilityToggler` | Saved (`isDirty: False`) |
+
+### C. Verifikasi
+- Kompilasi & domain reload Unity selesai (`- Loaded All Assemblies, in 6.194 seconds`) dengan `0` `error CS`, `0` error `Tag: ... is not defined`, dan `0` Exception pada `Editor.log` sejak offset reimport.
+- Eksekusi `/setup_tutorial_full` mengembalikan status `ok` pada `Assets/Alur/Tutorial.unity` (`isDirty: False`).
+- Inspeksi `/inspect_quest1`, `Q_Tutorial_Prolog.asset`, dan `D_Sensei_1..5.asset` mengonfirmasi kedua `kapaks (1)` & `SwordInHand` (`active: False`), `autoStartQuest: Q_Tutorial_Prolog`, `onAllQuestsCompleted: GameSceneManager.ChangeScene(Alur 1)`, serta seluruh 14 objektif dan 21 `QuestVisibilityToggler` mengikuti urutan `Parry → Stealth → Combat 3 Guard`.
+- **Belum dijalankan (Play Mode):** Uji main langsung dari awal sampai transisi ke `Alur 1` di Play Mode Unity serta penggantian prefab Guard placeholder ke aset Guard final dari rekan tim saat sudah tersedia.
+
+---
+
+## 176. Perbaikan Animasi Sensei, Aktivasi `PlayerManager/Canvas` + Dialog UI, Notifikasi Gaya `Alur 1`, dan Penyempurnaan Pelataran `Tutorial.unity`
+
+### A. Ringkasan Perubahan
+- **1. Perbaikan Animasi Sensei (`SENSEI_Pos1..5`):**
+  - *Akar Masalah:* Prefab `Assets/8-12-2026/SENSEI.prefab` belum memiliki komponen `Animator` (komponen `Animator` hanya menempel sebagai override pada objek scene `SENSEI` lama), sehingga instansiasi `SENSEI_Pos1..5` menghasilkan `npcAnimator: null` dan `hasAnim: False`.
+  - *Perbaikan:* Memperbarui `TutorialSceneWiringTool.SetupMovingSenseiStations()` agar membaca avatar `Warrior Idle (1)Avatar` langsung dari `Assets/8-12-2026/Warrior Idle (1).fbx` + `Npc_Animator 1.controller` (`3` clip: `Npc_Idle`, `Npc_Talking`, `NPCWalkTESt`), otomatis `AddComponent<Animator>()` jika belum ada, mengaktifkan `AlwaysAnimate` (`applyRootMotion = false`), serta menautkan `NPCDialogueTrigger.npcAnimator` pada seluruh stasiun `SENSEI_Pos1..5`.
+- **2. Perbaikan UI Hilang & Dialog Tidak Muncul:**
+  - *Akar Masalah:* `ALIVE ---------------------/PlayerManager/Canvas` berstatus nonaktif (`activeSelf: false`, `localScale: (0,0,0)`) sementara `FindFirstObjectByType<Canvas>` justru mengambil `UI / SYSTEM ---------------------/Canvas` (canvas menu Settings), sehingga seluruh HUD (`Stamina`, `Mana`, `TitleText`, `ObjectiveText`, `Crosshair`, `PressText`) dan `SubtitlePanel` dialog tidak pernah tampil. Selain itu terdapat duplikat `DialogueManager`/`GameManager` nonaktif serta dummy `CinemachineVirtualCamera` di root `PlayerArmature`.
+  - *Perbaikan:* Menambahkan `ResolvePlayerCanvas()` & `EnsurePlayerCanvasAndUiIntegrity()` pada `Assets/Editor/TutorialSceneWiringTool.cs` untuk mengaktifkan `PlayerManager/Canvas` (`localScale = (1,1,1)`), menghapus objek nyasar dari `UI / SYSTEM ---------------------/Canvas`, membersihkan duplikat `DialogueManager` & dummy root `CinemachineVirtualCamera`, menaruh `FadePanel` sebagai sibling paling atas di `PlayerManager/Canvas`, menyetel alpha awal `BloodOverlay = 0` & `Mana` aktif, serta memberi backdrop gelap tipis (`GoldTopBorder`) di `SubtitlePanel` dengan penulisan speaker emas `Cinzel-Bold` dan teks dialog `Caudex-Regular`.
+- **3. Notifikasi Bergaya `Alur 1` untuk Tutorial:**
+  - Menambahkan `ChapterBannerUI` ke `PlayerManager/Canvas` yang memutar banner pembuka Aksara Jawa → Alfabet saat mulai (`PROLOG` / `"ꦥꦼꦭꦠꦫꦤ꧀ ꦥꦼꦔꦮꦭ꧀"` → `PELATARAN PENGAWAL`, non-blocking, `notify_01.wav` + `click_01.wav`).
+  - Menambahkan `RegionDiscoveryUI` (`"WILAYAH: ARENA UJIAN"` / `"ꦥꦼꦭꦠꦫꦤ꧀ ꦩꦗꦥꦲꦶꦠ꧀"` → `PELATARAN MAJAPAHIT`) saat memasuki tahap Parkour, serta `TutorialToastBanner` top-center (`Cinzel-Bold` + `Caudex-Regular` + `GoldDivider`) di `Assets/Scripts/Tutorial/TutorialFeatureCoach.cs` untuk menandai setiap pergantian & penyelesaian tahap Tutorial.
+- **4. Penyempurnaan Visual & Atmosfer Pelataran `Tutorial.unity` (`DecorateTutorialCourtyard` & `TuneTutorialAmbienceAudio`):**
+  - Menerapkan `ToonLightingSetup.ApplyToonLighting(false)` + mengaktifkan tebing latar Timur `Rocks (3)`.
+  - Membangun `TutorialCourtyardDecor` (`85` prop grounded): jalur batu pijak non-eksplisit menuju `SENSEI_Pos1` & `Candi Bentar`, `4` anglo/obor api menyala di tangga keraton dan gerbang `Candi Bentar` (VFX api URP + `PointLight` hangat), `2` stand/paviliun latihan prajurit di sisi Barat + tumpukan kayu & pedang latihan, pepohonan, semak, pakis, bunga liar, rumpun rumput tepi pelataran (collider nonaktif untuk rute & foliage), serta menempatkan `VFX_SunShafts_Ghibli` & `GreenLeafFall`/`YellowLeafFall` di tengah pelataran.
+  - Menyesuaikan audio gelombang `Laut` ke `0.04` di pelataran daratan agar backsound Gamelan (`BGM_1`) & ambience terdengar seimbang, lalu mem-bake ulang `NavMeshSurface`.
+
+### B. Daftar File Diubah
+| Komponen | Lokasi File | Perubahan Utama | Status |
+| :--- | :--- | :--- | :--- |
+| **Tutorial Coach & Notifikasi** | `Assets/Scripts/Tutorial/TutorialFeatureCoach.cs` | Integrasi `ChapterBannerUI`, `RegionDiscoveryUI.Show()`, `TutorialToastBanner` gold, & proteksi target `FindGameplayCanvas()` | Compiled (`0` error) |
+| **Tutorial Scene Builder** | `Assets/Editor/TutorialSceneWiringTool.cs` | `AddComponent<Animator>()` untuk `SENSEI_Pos1..5`, aktivasi `PlayerManager/Canvas`, pembersihan duplikat DM/VCam, `DecorateTutorialCourtyard` (`85` prop), & `TuneTutorialAmbienceAudio` | Compiled & Executed |
+| **Scene Tutorial** | `Assets/Alur/Tutorial.unity` | Rebuild penuh 2x idempoten via `/setup_tutorial_full` & bake Volume NavMesh | Saved (`isDirty: False`) |
+
+### C. Verifikasi
+- Kompilasi & domain reload Unity selesai bersih tanpa error CS.
+- Dua kali eksekusi berturut-turut `/setup_tutorial_full` mengembalikan status `200 OK` (`status: "ok"`, `Saved Assets/Alur/Tutorial.unity`, `isDirty: False`).
+- Inspeksi `/inspect_tutorial` & `/inspect_quest1` mengonfirmasi:
+  - `ALIVE ---------------------/PlayerManager/Canvas`: `active: True`, `lscale: [1, 1, 1]`, `SubtitlePanel` (`GoldTopBorder`, `NameText` `Cinzel-Bold`, `DialogueText` `Caudex-Regular`), `ChapterBannerUI`, `RegionDiscoveryUI`, `TutorialToastBanner`, `TutorialHintCard`, & `FadePanel` terpasang rapi tanpa elemen nyasar di `UI / SYSTEM ---------------------/Canvas`.
+  - `dialogueManagers count: 1` (`activeInH: True`), `PlayerArmature root VCam=none`.
+  - Seluruh `SENSEI_Pos1..5` memiliki `Animator` aktif (`Npc_Animator 1`, `clips=3`, `Warrior Idle (1)Avatar(human=True,valid=True)`) yang terhubung ke `NPCDialogueTrigger.npcAnimator`.
+- **Belum dijalankan (Play Mode):** Uji main langsung Play Mode di Unity Editor untuk mengonfirmasi visual pencahayaan/dekorasi di layar, pemutaran animasi Sensei saat idle/bicara, tampilan banner `PROLOG`/`Toast`/dialog, dan seluruh tahapan Tutorial sampai transisi ke `Alur 1`.
+
+
+---
+
+## 177. Konfigurasi `Guard.prefab`, `AnimatorGuard.controller`, Rig & Animasi FBX Guard, Pembersihan Batu `Tutorial.unity`, dan Pemulihan Lighting Asli
+
+### A. Ringkasan Perubahan
+- **1. Pemulihan Lighting Asli `Tutorial.unity`:**
+  - Memperbarui `DecorateTutorialCourtyard()` / `RestoreOriginalTutorialLighting()` di `Assets/Editor/TutorialSceneWiringTool.cs` untuk mempertahankan `Directional Light` (`rot: (0.2263, -0.2975, -0.0738, 0.9246)`, `intensity: 5`, `colorTemperature: 4000`) serta `RenderSettings.ambientMode = Skybox`, `fog = false`, dan skybox `Midgard Prime 07`, menggantikan setup toon lighting sebelumnya.
+- **2. Rig Humanoid, Pemotongan Durasi & Bake Into Pose Animasi Guard (`Assets/8-12-2026/Guard/`):**
+  - `penjaga003.fbx` dipertahankan sebagai mesh `Generic` tanpa rig karena skeleton Mixamo (`52` bindpose T-pose) berada di `Male Standing Pose.fbx`; dibuat `Male Standing PoseAvatar` (`isHuman: true`, `isValid: true`) lewat `ApplyMixamoHumanDescriptionSerialized` di `Assets/Editor/GuardSetupTool.cs`.
+  - Seluruh 9 FBX animasi diarahkan ke `Humanoid (CopyFromOther -> Male Standing PoseAvatar)` dengan penamaan clip, pemotongan frame, `loopTime`, dan *Bake Into Pose* mengikuti `Enemy dummy`:
+    - `Standing Idle.fbx` -> `Guard_Idle` (`[0..110]`, `1.833s`, `loop: true`)
+    - `Unarmed Walk Forward.fbx` -> `Guard_WalkForward` (`[0..81]`, `1.35s`, `loop: true`, `LockXZ/LockRot: false`)
+    - `Unarmed Walk Back.fbx` -> `Guard_WalkBack` (`[0..77]`, `1.283s`, `loop: true`, `LockXZ/LockRot: false`)
+    - `Standing Walk Left.fbx` -> `Guard_WalkLeft` (`[0..73]`, `1.217s`, `loop: true`, `LockXZ/LockRot: false`)
+    - `Standing Walk Right.fbx` -> `Guard_WalkRight` (`[0..76]`, `1.267s`, `loop: true`, `LockXZ/LockRot: false`)
+    - `Standing Melee Attack Horizontal.fbx` -> `Guard_Attack1` (`[10..122]`, `1.867s`, `loop: false`, `LockRot: true`, `LockXZ: false`)
+    - `Sknockedout.fbx` -> `Guard_KnockedOut` (`[0..92]`, `1.533s`, `loop: false`, `LockY/HeightFromFeet: true`, `LockXZ: false`, `KeepOrigXZ: true`)
+    - `Getting Up.fbx` -> `Guard_GettingUp` (`[0..114]`, `1.9s`, `loop: false`, `LockY/HeightFromFeet/LockXZ/KeepOrigXZ: true`)
+    - `Two Handed Sword Death.fbx` -> `Guard_Death` (`[0..132]`, `2.2s`, `loop: false`, `LockRot/LockY/HeightFromFeet/LockXZ: true`)
+- **3. Penyusunan `AnimatorGuard.controller` & `Assets/Prefabs/Guard.prefab`:**
+  - Mengisi `Assets/Asset/Animation/Enemy/Meele/AnimatorGuard.controller` dengan parameter `GetTakedown`, `Die`, `Attack`, `Stagger`, `Recover`, `InputX`, `InputY`, `Speed`; Base Layer (`Enemy_Locomotion` 2D Freeform Cartesian BlendTree 5-clip, `Enemy_Stagger`, `Enemy_Recover` -> `Enemy_Locomotion`, `Enemy_Death` dari `GetTakedown` | `Die`) dan UpperBody Layer (`EnemyUpper.mask`, `defaultWeight: 1.0`, `EmptyState` <-> `Enemy_Attack` via trigger `Attack`).
+  - Merakit `Assets/Prefabs/Guard.prefab` menyalin struktur & skrip `Enemy.prefab` (`Tag: Enemy`, `Layer: 9`, `CapsuleCollider (r=0.2, h=1.8)`, `Rigidbody`, `NavMeshAgent`, `EnemyAI`, `EnemyPatrol`, `MannequinVisionRenderer`, `TakedownPoint`, `TakedownText`, `CanvasText`, `TakedownCameras` `LookAt -> mixamorig:Spine1`), mengganti visual dengan `GuardObject`, dan memasang `Assets/8-13-2026/Sword Guard.prefab` di bawah `mixamorig:RightHand` (`Layer 0`, `BoxCollider isTrigger: true`, `EnemyWeapon damage: 6`) serta menautkannya ke `EnemyAI.weaponCollider`.
+- **4. Pembaruan Guard & Penghapusan Batu di `Tutorial.unity`:**
+  - Memperbarui `TutorialSceneWiringTool.cs` agar memakai `Guard.prefab` untuk ke-6 guard Tutorial (`Guard_Pengganggu`, `Guard_Parry`, `Guard_Stealth`, `Guard_Battle_1..3`), membersihkan objek WIP root `Guard`/`Sword Guard`, menonaktifkan `ENVIRONMENT ----------------/Rocks (3)`, menghilangkan `StonePathMarkers` & `StonePlinth` (`stones.prefab`), dan mem-bake ulang `NavMeshSurface`.
+
+### B. Daftar File Diubah / Dibuat
+| Komponen | Lokasi File | Perubahan Utama | Status |
+| :--- | :--- | :--- | :--- |
+| **Guard Setup & Verifier** | `Assets/Editor/GuardSetupTool.cs` | Pipeline Avatar Mixamo, konfigurasi 9 FBX animasi, pengisian `AnimatorGuard`, perakitan `Guard.prefab`, & `/verify_guard_setup` | Compiled (`0` error) |
+| **Guard Prefab** | `Assets/Prefabs/Guard.prefab` | Prefab Guard lengkap setara `Enemy.prefab` + `Sword Guard` di `mixamorig:RightHand` | Created & Verified |
+| **Animator Guard** | `Assets/Asset/Animation/Enemy/Meele/AnimatorGuard.controller` | State machine Base Layer + UpperBody Layer (Weight `1.0`) dengan 9 clip Guard | Populated & Verified |
+| **Tutorial Scene Tool & Bridge** | `Assets/Editor/TutorialSceneWiringTool.cs`, `Assets/Editor/LiveSocketBridge.cs` | Pemakaian `Guard.prefab`, pembersihan batu pelataran & WIP root `Guard`, lighting asli, & endpoint HTTP Guard | Compiled & Executed |
+| **Scene Tutorial** | `Assets/Alur/Tutorial.unity` | Ke-6 Guard Tutorial memakai `Guard.prefab`, `0` batu pelataran, NavMesh `2944` verts | Saved (`isDirty: false`) |
+
+### C. Verifikasi
+- `Editor.log`: bebas error/warning CS setelah kompilasi akhir; tab `Animator` bawaan Editor sempat mencatat `NullReferenceException` internal `UnityEditor.Graphs.Edge.WakeUp` saat domain reload.
+- `/setup_guard_full` & `/setup_tutorial_full` kembali `status: ok` (`Saved Assets/Alur/Tutorial.unity`, `isDirty: false`).
+- `/verify_guard_setup`:
+  - `Guard.prefab`: `tag=Enemy`, `layer=9`, `enemyLayerColliders=1`, seluruh referensi `EnemyAI` (`anim`, `weaponCol`, `hitVfx`, `activeTarget`, `takedownPt`, `takedownCanvas`, `takedownCam`) bernilai `true`, `animator` (`AnimatorGuard`, `Male Standing PoseAvatar`, `valid=true`, `human=true`, `rootMotion=false`), `swordGuard` (`layer=0`, `boxTrig=true`, `hasWeapon=true`, `dmg=6`).
+  - Uji `Animator.Update` (`applyRootMotion=false`) pada `Guard_WalkForward` menghasilkan drift XZ `Hips` `[0.014, 0.022]` (sebanding / lebih rapat dari `Enemy.prefab` `[0.023, 0.031]`).
+  - Scene `Tutorial.unity`: ke-6 enemy (`Guard_Pengganggu`, `Guard_Parry`, `Guard_Stealth`, `Guard_Battle_1..3`) memakai `AnimatorGuard`, `avatarValid=true`, `weaponCol=true`, `tdLookAt=mixamorig:Spine1`; `hasStrayRootGuard=false`, `rocks3Active=false`, `courtyardStoneObjects=0`, `courtyardRocksFound` kosong, `navMeshVerts=2944`.
+- **Belum dijalankan (Play Mode):** Pengujian interaktif langsung di Play Mode Editor (timing parry/serangan `Sword Guard` di layar, transisi Stagger->Recover->Locomotion saat duel, serta stealth takedown).

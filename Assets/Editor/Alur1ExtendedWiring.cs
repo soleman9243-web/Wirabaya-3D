@@ -104,6 +104,23 @@ namespace Wirabaya.EditorTools
             LowerBgmVolumes(actions);
         }
 
+        public static void EnsureAllFontsAndApplyToScene(
+            out TMP_FontAsset javaSdf,
+            out TMP_FontAsset cinzelSdf,
+            out TMP_FontAsset caudexSdf,
+            List<string> actions)
+        {
+            javaSdf = EnsureFontAsset(JavaneseTtfPath, JavaneseSdfPath, "JavaneseText SDF", 72, JavaneseCharsToBake, actions);
+            cinzelSdf = EnsureFontAsset(CinzelTtfPath, CinzelSdfPath, "Cinzel-Bold SDF", 72, LatinCharsToBake, actions);
+            caudexSdf = EnsureFontAsset(CaudexTtfPath, CaudexSdfPath, "Caudex-Regular SDF", 64, LatinCharsToBake, actions);
+
+            RegisterFallbackFont(cinzelSdf, javaSdf);
+            RegisterFallbackFont(caudexSdf, javaSdf);
+            RegisterFallbackFont(TMP_Settings.defaultFontAsset, javaSdf);
+            RegisterTmpGlobalFallback(javaSdf);
+            ApplyAllUiFontsAndSizes(cinzelSdf, caudexSdf, javaSdf, actions);
+        }
+
         private static TMP_FontAsset EnsureFontAsset(string ttfPath, string sdfPath, string assetName, int ptSize, string chars, List<string> actions)
         {
             if (!AssetDatabase.LoadAssetAtPath<Font>(ttfPath))
@@ -382,7 +399,7 @@ namespace Wirabaya.EditorTools
             return tmp;
         }
 
-        private static void SetupPlayerSwordAndFingerIK(StarterAssets.ThirdPersonController tpc, List<string> actions)
+        public static void SetupPlayerSwordAndFingerIK(StarterAssets.ThirdPersonController tpc, List<string> actions)
         {
             if (tpc == null) return;
             var pc = tpc.GetComponent<PlayerControl>();
@@ -549,7 +566,7 @@ namespace Wirabaya.EditorTools
             actions.Add("Fixed SwordInHand with medievalSword mesh, moved Sheath to LEFT hip (-X pendekar), & attached RuntimeFingerGripIK");
         }
 
-        private static void SetupParryIndicator(StarterAssets.ThirdPersonController tpc, List<string> actions)
+        public static void SetupParryIndicator(StarterAssets.ThirdPersonController tpc, List<string> actions)
         {
             if (tpc == null) return;
 
@@ -782,18 +799,30 @@ namespace Wirabaya.EditorTools
             if (existingHanger != null)
             {
                 hangerGo = existingHanger.gameObject;
-                // Cari child visual kapak yang sudah diatur user
+                // Pastikan papan & kait gantungan selalu aktif, lalu pilih visual kapak sebenarnya (bukan KaitKapak!)
+                Transform exactPajangan = existingHanger.Find("KapakPajangan");
+                if (exactPajangan != null) hangVisualGo = exactPajangan.gameObject;
+
                 foreach (Transform ch in existingHanger)
                 {
-                    if (ch.name.IndexOf("Kapak", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        ch.name.IndexOf("Pajangan", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        ch.name.IndexOf("Axe", StringComparison.OrdinalIgnoreCase) >= 0)
+                    string nm = ch.name;
+                    bool isMountPart = nm.IndexOf("Kait", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                       nm.IndexOf("Papan", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                       nm.IndexOf("Hook", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (isMountPart)
+                    {
+                        ch.gameObject.SetActive(true);
+                        continue;
+                    }
+                    if (hangVisualGo == null &&
+                        (nm.IndexOf("Pajangan", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         nm.IndexOf("Kapak", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         nm.IndexOf("Axe", StringComparison.OrdinalIgnoreCase) >= 0))
                     {
                         hangVisualGo = ch.gameObject;
-                        break;
                     }
                 }
-                actions.Add($"Preserved user GantunganKapak at {hangerGo.transform.position}");
+                actions.Add($"Preserved user GantunganKapak at {hangerGo.transform.position} (visual={(hangVisualGo != null ? hangVisualGo.name : "null")})");
             }
             else
             {
@@ -852,7 +881,18 @@ namespace Wirabaya.EditorTools
 
             var hangerComp = hangerGo.GetComponent<GudangAxeHanger>();
             if (hangerComp == null) hangerComp = hangerGo.AddComponent<GudangAxeHanger>();
-            if (hangVisualGo != null) hangerComp.hangingAxeVisual = hangVisualGo;
+            if (hangVisualGo != null)
+            {
+                hangerComp.hangingAxeVisual = hangVisualGo;
+                foreach (var r in hangVisualGo.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r != null) r.enabled = true;
+                }
+                if (!hangerComp.isAxeHung && !hangerComp.isLockedAsDisplay)
+                {
+                    hangVisualGo.SetActive(false);
+                }
+            }
             hangerComp.interactObject = hangerIo;
             UnityEventTools.AddVoidPersistentListener(hangerIo.onInteract, hangerComp.TryHangAxe);
             EditorUtility.SetDirty(hangerGo);
@@ -1213,7 +1253,7 @@ namespace Wirabaya.EditorTools
             }
         }
 
-        private static void LowerBgmVolumes(List<string> actions)
+        public static void LowerBgmVolumes(List<string> actions)
         {
             var audioMgr = UnityEngine.Object.FindFirstObjectByType<AudioManager>(FindObjectsInactive.Include);
             if (audioMgr != null)
@@ -1282,7 +1322,7 @@ namespace Wirabaya.EditorTools
             return fallbackY;
         }
 
-        private static void ApplySimpleColor(Renderer r, Color c)
+        public static void ApplySimpleColor(Renderer r, Color c)
         {
             if (r == null) return;
             Shader sh = Shader.Find("Universal Render Pipeline/Lit");
@@ -1293,7 +1333,7 @@ namespace Wirabaya.EditorTools
             r.sharedMaterial = mat;
         }
 
-        private static Transform FindChildRecursive(Transform root, string exactName)
+        public static Transform FindChildRecursive(Transform root, string exactName)
         {
             if (root == null) return null;
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
@@ -1303,7 +1343,7 @@ namespace Wirabaya.EditorTools
             return null;
         }
 
-        private static void ClearPersistentCalls(UnityEvent evt)
+        public static void ClearPersistentCalls(UnityEvent evt)
         {
             if (evt == null) return;
             for (int i = evt.GetPersistentEventCount() - 1; i >= 0; i--)
