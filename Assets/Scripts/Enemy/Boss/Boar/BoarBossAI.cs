@@ -318,15 +318,15 @@ public class BoarBossAI : MonoBehaviour
         // === FIX BUG: Mencegah babi terbang ke atas atau nyangkut di udara ===
         if (rb != null && !isDead)
         {
-            // Tambahkan gravitasi ekstra agar boss selalu menempel ke tanah dengan kuat (kecuali sedang mati/jatuh natural)
+            // Tambahkan gravitasi ekstra agar boss selalu menempel ke tanah dengan kuat
             rb.AddForce(Vector3.down * 100f, ForceMode.Acceleration);
 
-            // Jika kecepatan naiknya (Y) tidak normal (akibat physics bug/kepental dari player)
-            if (rb.linearVelocity.y > 1f)
+            // FIX: Clamp velocity Y ke 0 (bukan 1f) agar boss TIDAK BISA naik sama sekali dari physics bug
+            // Nilai 1f sebelumnya masih memungkinkan boss naik sedikit setiap frame → stutter
+            if (rb.linearVelocity.y > 0f)
             {
-                // Pangkas kecepatan naiknya agar tidak bisa terbang
                 Vector3 vel = rb.linearVelocity;
-                vel.y = 1f; // Maksimal lompatan gaib hanya 1 unit
+                vel.y = 0f; // Langsung potong semua velocity naik yang tidak wajar
                 rb.linearVelocity = vel;
             }
         }
