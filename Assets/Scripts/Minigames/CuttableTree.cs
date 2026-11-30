@@ -25,6 +25,11 @@ public class CuttableTree : MonoBehaviour
     [HideInInspector] public int currentHits = 0;
     [HideInInspector] public int currentFails = 0;
 
+    [Header("Quest Integration (Opsional)")]
+    [Tooltip("Objective ID yang otomatis terhitung selesai (1) ketika pohon selesai ditebang.")]
+    public string objectiveIdOnFell;
+    public UnityEngine.Events.UnityEvent onTreeFelled;
+
     [Header("Fall & Dissolve Animation")]
     [Tooltip("Objek batang pohon (Trunk) yang akan jatuh dan menghilang. Pastikan objek ini adalah bagian dari Stage terakhir (misal child dari Tunggul).")]
     public Transform fallingTrunk;
@@ -111,6 +116,12 @@ public class CuttableTree : MonoBehaviour
             StartCoroutine(FallAndDissolveRoutine(playerTransform));
             StartCoroutine(SpawnDropsRoutine());
         }
+
+        if (!string.IsNullOrEmpty(objectiveIdOnFell) && QuestManager.Instance != null && QuestManager.Instance.IsObjectiveActive(objectiveIdOnFell))
+        {
+            QuestManager.Instance.AddProgress(objectiveIdOnFell, 1);
+        }
+        onTreeFelled?.Invoke();
     }
 
     private IEnumerator SpawnDropsRoutine()

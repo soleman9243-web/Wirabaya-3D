@@ -4627,3 +4627,445 @@ Rancangan alur cerita dan quest linear yang telah disepakati (berdasarkan adapta
 | **3** | **Panggilan Darurat Tabib** *(Pagi Hari ke-2)* | Bangunkan Nenek (pingsan tak sadarkan diri) $\rightarrow$ Lari ke desa mencari **Tabib Desa** $\rightarrow$ Tabib memeriksa Nenek. | Obat desa tak cukup kuat dan berobat ke Walyan Istana mahal; Tabib memberi petunjuk soal **Tanaman Obat Langka** di sarang buas dalam hutan. |
 | **4** | **Penawar di Sarang Buas** *(Siang Hari ke-2 — Boss Fight)* | Menuju sarang Boss $\rightarrow$ Kalahkan Boss (`BoarBoss` / `BearBoss`) $\rightarrow$ Petik Tanaman Obat Langka $\rightarrow$ Berikan ke Nenek. | Penawar hanya meredakan sesaat; keesokan harinya kondisi Nenek tetap kritis. Tabib menegaskan jalan satu-satunya tinggal **Walyan Kerajaan di Istana**. |
 | **5** | **Gerbang Istana Kerajaan** *(Ending Chapter 1)* | Menuju Gerbang Kerajaan (`candiBentarMajapahit` / `kerajaan`) $\rightarrow$ Mohon masuk ke Penjaga Istana $\rightarrow$ Ditolak sebagai *"pengkhianat kerajaan"* $\rightarrow$ Cutscene penutup (Putri Sari melihat pengusiran $\rightarrow$ *Cliffhanger Chapter 2*). | Bersambung ke Babak II. |
+
+
+---
+
+## Point 161 – Pembaruan Minigame Tebang Pohon, UI Bar *Forged Bronze*, Kamera Sinematik, & Perbaikan Animasi Lompat Saat Lari (29 November 2026)
+
+### A. Ringkasan Perubahan Teknis
+
+1. **Konsistensi Framing & Transisi `ChopCamera` (`TreeCuttingMinigame.cs`):**
+   - Menambahkan penguncian sudut `ChopCamera` berbasis vektor pemain ke pohon (`toTree`) melalui `ActivateChopCamera()` agar framing konsisten di pohon mana pun dan dari arah pendekatan mana pun.
+   - Menggunakan parameter over-the-right-shoulder (`chopCamShoulderAngle = 46f`, `chopCamDistance = 3.85f`, `chopCamShoulderRightOffset = 0.72f`, `chopCamCameraElevation = 1.85f`, `chopCamLookRightOffset = 0.85f`, `chopCamTargetElevation = 1.48f`) supaya batang pohon terlihat jelas di sisi kiri, Wirabaya beserta ayunan kapak di kiri-tengah, dan UI bar tetap lega di kanan.
+   - Menambahkan pembatasan tinggi terhadap tanah (`Physics.Raycast`) dan cek halangan (`Physics.SphereCastAll`), serta memperhalus/mempersingkat transisi masuk (`chopCamEnterBlendDuration = 0.45f`) dan keluar (`chopCamExitBlendDuration = 0.25f`) lewat `OnCinemachineBlendOverride`.
+   - Memperbaiki `RestoreChopCamera()` agar tidak mereset `localPosition`/parent lama di bawah skeleton ter-scale ketika dinonaktifkan dan menyelaraskan sudut `PlayerFollowCamera` lewat `SyncFollowCameraToPose()`, sehingga saat menebang selesai kamera tidak menukik ke rumput/pohon lain dan pemain dapat langsung melihat pohon tumbang.
+
+2. **Syarat Memegang Kapak Sebelum Menebang (`TreeCuttingMinigame.cs`, `ObjectInteract.cs`, `PlayerInteraction.cs`, `ThirdPersonController.cs`, `PlayerControl.cs`):**
+   - Menambahkan `IsHoldingAxe()` dan `IsHoldingArmedWeapon()` pada `ThirdPersonController` (didukung properti publik `SwordInHand` pada `PlayerControl`) untuk mendeteksi apakah pemain sedang memegang kapak/senjata aktif.
+   - Menambahkan `requireAxe`, `RequiresAxe()`, dan `CanInteractNow()` pada `InteractObject` (`ObjectInteract.cs`), terhubung ke `PlayerInteraction.cs`, agar prompt `PRESS F`, outline, dan eksekusi interaksi pada objek terkait `CuttableTree` disembunyikan dan diblokir jika pemain belum memegang kapak.
+   - Menambahkan validasi `IsPlayerHoldingAxe()` di `StartMinigame()` dan `WalkToTreeRoutine()` (`TreeCuttingMinigame.cs`) agar minigame & UI tidak muncul bila kapak tidak dipegang.
+
+3. **Camera Shake, UI Shake, Hint Bahasa Inggris, Quest UI Hide, & Batas Gerak `MovingLine` (`TreeCuttingMinigame.cs`):**
+   - Memisahkan intensitas shake saat berhasil mengenai target agar sangat halus (`hitCameraShakeForce = 0.05f`, `hitCameraShakeDuration = 0.14f`) dibandingkan saat gagal (`failCameraShakeForce`, `failCameraShakeDuration`) lewat `StartCameraShake()` dan `StrikeRoutine()`. Saat gagal, animasi tebang tidak dijalankan dan UI bar (`minigameUI`) bergetar bersamaan dengan kamera.
+   - Menambahkan `HideQuestUI()` dan `RestoreQuestUI()` untuk menyembunyikan elemen Quest UI (`TitleText`, `ObjectiveText`, serta slot opsional `questUiElementsToHide`) selama menebang dan menampilkannya kembali setelah selesai.
+   - Menambahkan `ApplyChopHintText()` untuk menampilkan petunjuk bahasa Inggris `"Left Click in the target zone"` secara otomatis pada teks TMP minigame.
+   - Menambahkan `GetHalfExtentAlongAxis()`, `IsChildRotatedPerpendicular()`, dan `GetTravelMaxLimit()` agar perhitungan batas gerak `MovingLine` dan `TargetArea` akurat meskipun `RectTransform` diputar tegak lurus (`Z = 90°`) sehingga `MovingLine` mencapai ujung-ke-ujung bar dengan penuh.
+
+4. **Aset UI Cut Tree Bar & Font (`Assets/8-12-2026/UI/`):**
+   - Menambahkan paket font `Caudex/` dan `Cinzel/` beserta dua varian sprite bar potong pohon yang diekspor per komponen (`00_CutTree_Composite_Preview.png`, `01_CutTree_Track_BG.png`, `02_CutTree_TargetZone.png`, `03_CutTree_MovingLine.png`, `04_CutTree_Frame_Overlay.png`) pada `Assets/8-12-2026/UI/CutTree/` dan versi final tanpa glow bergaya *Forged Bronze* pada `Assets/8-12-2026/UI/CutTree_ForgedBronze/`.
+
+5. **Perbaikan Animasi Lompat Saat Lari / Memegang Kapak (`ThirdPersonController.cs`, `WeightAnimationScript.cs`, `StarterAssetsThirdPerson.controller`):**
+   - Menambahkan transisi langsung pada state `SwordRun` menuju `JumpStart` (`Jump == true`, `TransitionDuration = 0.07s`) dan `InAir` (`FreeFall == true`, `TransitionDuration = 0.1s`) di `StarterAssetsThirdPerson.controller` sebelum transisi kembali ke `Idle Walk Run Blend`, sehingga karakter yang berlari sambil memegang kapak/pedang tidak terjebak di pose lari saat melompat.
+   - Mempercepat `Sprint -> JumpStart` menjadi `0.07s` (dan `Sprint -> InAir` menjadi `0.1s`), memprioritaskan keduanya sebelum kembali ke locomotion, serta menyetel `m_InterruptionSource: 3` pada transisi `Idle Walk Run Blend <-> Sprint` dan `Idle Walk Run Blend <-> SwordRun`.
+   - Menjaga parameter `IsSprinting` dan `IsArmedRunning` pada `WeightAnimationScript` menjadi `false` selama berada di udara atau melompat (`isJumpingOrAirborne`), serta menahan transisi `Turn` dan `Run To Stop` saat di udara.
+   - Menambahkan penjagaan `if (_verticalVelocity <= 0.0f)` di `ThirdPersonController.JumpAndGravity()` sebelum me-reset `_animIDJump` dan `_animIDFreeFall` agar sinyal `Jump` tidak hilang 1 frame sesudah takeoff di FPS tinggi atau lereng menanjak.
+
+### B. Tabel Rekapitulasi Berkas yang Dimodifikasi / Ditambahkan (29 November 2026)
+
+| Kategori Berkas | Lokasi File | Status | Deskripsi Pekerjaan |
+| :--- | :--- | :---: | :--- |
+| **Minigame Tebang** | `Assets/Scripts/Minigames/TreeCuttingMinigame.cs` | Modified | Framing & blend override `ChopCamera`, validasi memegang kapak, hit/fail camera & UI shake, sembunyikan Quest UI, hint klik kiri Inggris, dan perbaikan batas gerak `MovingLine` untuk `RectTransform` berotasi. |
+| **Interaksi Objek** | `Assets/Scripts/Player/Interact/ObjectInteract.cs` | Modified | Menambahkan syarat `requireAxe` / `CuttableTree` dan `CanInteractNow()` untuk menyembunyikan prompt/outline & memblokir interaksi tanpa kapak. |
+| **Deteksi Interaksi** | `Assets/Scripts/Player/Interact/PlayerInteraction.cs` | Modified | Mengirim referensi `ThirdPersonController` saat evaluasi teks interaksi & eksekusi `Interact()`. |
+| **Combat / Weapon Ref** | `Assets/Scripts/Player/FreeflowCombat/PlayerControl.cs` | Modified | Mengekspos properti `SwordInHand`. |
+| **Locomotion & Jump** | `Assets/StarterAssets/ThirdPersonController/Scripts/ThirdPersonController.cs` | Modified | Menambahkan `IsHoldingArmedWeapon()`, `IsHoldingAxe()`, serta penjagaan reset parameter `Jump`/`FreeFall` saat `_verticalVelocity > 0.0f`. |
+| **Locomotion V2 Add-on** | `Assets/Prototype_BetterAnimation/Scripts/WeightAnimationScript.cs` | Modified | Menyelaraskan deteksi `IsSprinting`/`IsArmedRunning` dengan `Grounded`/`Jump`/`FreeFall` serta mencegah `Turn` dan `Run To Stop` di udara. |
+| **Animator Controller** | `Assets/StarterAssets/ThirdPersonController/Character/Animations/StarterAssetsThirdPerson.controller` | Modified | Menambahkan transisi `SwordRun -> JumpStart/InAir`, optimasi durasi `Sprint -> JumpStart`, dan `m_InterruptionSource: 3` pada transisi lari. |
+| **Aset UI & Font** | `Assets/8-12-2026/UI/CutTree/`, `CutTree_ForgedBronze/`, `Caudex/`, `Cinzel/` | Created | Aset sprite bar minigame tebang pohon (`ForgedBronze`) beserta file font. |
+| **Scene & Terrain** | `Assets/_Recovery/0 (38).unity`, `Assets/Terrain/TerrainData.asset` | Modified | Penyesuaian objek UI/scene minigame dan data terrain di working tree (catatan: scene `0 (38)` masih memiliki perubahan aktif di Editor). |
+
+### C. Status Verifikasi Sesi
+- Seluruh script C# yang dimodifikasi terkompilasi di Unity Editor (`*** Tundra build success`, `- Loaded All Assemblies`) dan `StarterAssetsThirdPerson.controller` berhasil diimpor ulang tanpa error compile pada berkas yang diubah.
+- Catatan: Pengujian visual langsung di Play Mode setelah perbaikan kamera terbaru dan perbaikan animasi lompat saat lari belum dijalankan dari sesi ini dan masih menunggu uji coba langsung di Unity Editor.
+
+
+---
+
+## Point 162 – Pembuatan Prefab `SpawnWood`, Pemetaan Drop Kayu `CuttableTree`, & Penyelarasan State Pohon Tebang (`0 (38)`) (29 November 2026)
+
+### A. Ringkasan Perubahan Teknis
+
+1. **Pembuatan Prefab Drop Kayu `SpawnWood.prefab` (`Assets/Prefabs/Items/SpawnWood.prefab`):**
+   - Mengonversi objek uji `SpawnWood` (sebelumnya `pineTree.017 (4)` bermesh `pineTree.017` dengan material `chopPineTreed` & `pineTree-TreeCrossSection`) menjadi Prefab aset siap pakai di `Assets/Prefabs/Items/SpawnWood.prefab`.
+   - Membangun hierarki prefab sesuai arsitektur `DroppedItem`:
+     - **Root `SpawnWood`** (Layer `Default`, skala `(1, 1, 1)`): dipasang `Rigidbody` (`useGravity = true`, `isKinematic = false`), `BoxCollider` (`isTrigger = true`, `center = (0, 0.5, 0)`, `size ≈ (0.453, 0.539, 1.773)` menyesuaikan bounds visual saat melayang), serta komponen `DroppedItem` (`itemData = Item_WoodPrototype`, `amount = 1`, `rb` terhubung, `visualsContainer = Visuals`, `groundLayer = Ground / bitmask 2048`).
+     - **Child `Visuals`**: container rotasi & efek mengambang/bobbing pada posisi lokal `(0, 0, 0)` dan skala `(1, 1, 1)`.
+     - **Grandchild `Visual`**: memuat `MeshFilter` (`pineTree.017`) dan `MeshRenderer`, dipertahankan pada skala dunia `1.0`, dimiringkan horizontal (`localRotation = Euler(82°, 0°, 0°)`), dan dipusatkan tepat ke pivot `Visuals` (`localPosition = (-0.001, -0.025, -0.846)`) berdasarkan `mesh.bounds.center` agar kayu berputar simetris tanpa berayun keluar sumbu.
+     - **Grandchild `VFX_Render_Particles_Always_On_Top_01`**: efek partikel kilau item drop agar kayu hasil tebangan mudah terlihat di permukaan tanah/rumput.
+
+2. **Sinkronisasi `ItemData` Kayu (`Assets/ScriptableObject/Items/Prototype/Item_WoodPrototype.asset`):**
+   - Mengarahkan `droppedPrefab` pada `Item_WoodPrototype.asset` ke `Assets/Prefabs/Items/SpawnWood.prefab` sehingga baik kayu yang jatuh saat menebang pohon maupun kayu yang dijatuhkan pemain dari inventori (`Q`) menggunakan model kayu `SpawnWood`.
+
+3. **Perbaikan Konfigurasi & State Awal `CuttableTree` di Scene Aktif `0 (38)` (`ENVIRONMENT ----------------/Pohon tebang` & `Pohon tebang (2)`):**
+   - Menghapus instance sementara `SpawnWood` di dalam hierarchy `ENVIRONMENT ----------------/Pohon tebang` supaya kayu tidak langsung muncul/terambil sebelum pohon ditebang.
+   - Mengisi `dropPrefab` pada `CuttableTree` kedua pohon aktif ke `Assets/Prefabs/Items/SpawnWood.prefab` (`dropAmount = 3`, `dropSpawnPoint = null`) menggantikan referensi lama yang keliru mengarah ke objek `Wood` di tangan pemain.
+   - Memperbaiki `cutStump` yang sebelumnya keliru mengarah ke `Player Position` agar mengarah ke objek tunggul `SISA`.
+   - Menyelaraskan array `treeStages` menjadi 4 tahap `[OAK LOD Variant, Tebang 1, Tebang 2, Tebang 3]` (selaras dengan `TreeCuttingMinigame.maxHits = 3` dan `fallingTrunk = Ceblok`), serta menonaktifkan `Tebang 1`, `Tebang 2`, `Tebang 3`, `Ceblok`, dan `SISA` di scene sehingga hanya `OAK LOD Variant` dan `Player Position` yang aktif pada kondisi awal.
+
+4. **Otomasi Editor & Endpoint LiveSocketBridge (`Assets/Editor/SpawnWoodDropSetup.cs`, `Assets/Editor/LiveSocketBridge.cs`):**
+   - Membuat editor utility `Wirabaya.EditorTools.SpawnWoodDropSetup` (`MenuItem("Wirabaya/Items/Setup SpawnWood & CuttableTrees")`) untuk membangun `SpawnWood.prefab`, memperbarui `Item_WoodPrototype`, dan mengonfigurasi seluruh `CuttableTree` aktif pada `ENVIRONMENT ----------------/`.
+   - Menambahkan endpoint `/inspect_trees` (inspeksi struktur pohon, mesh bounds, `PlayerItemController`, dan `DroppedItem` di scene aktif) serta `/setup_spawn_wood` (eksekusi setup langsung di Editor dengan dukungan `Undo` dan validasi raycast layer `Ground`) pada `LiveSocketBridge.cs`.
+
+### B. Tabel Rekapitulasi Berkas yang Dimodifikasi / Ditambahkan (29 November 2026 – Lanjutan)
+
+| Kategori Berkas | Lokasi File | Status | Deskripsi Pekerjaan |
+| :--- | :--- | :---: | :--- |
+| **Prefab Drop Kayu** | `Assets/Prefabs/Items/SpawnWood.prefab` | Created | Prefab item kayu hasil tebang bermesh `pineTree.017`, `DroppedItem`, `Rigidbody`, `BoxCollider` trigger, pivot simetris, dan VFX glow drop. |
+| **Data Item Kayu** | `Assets/ScriptableObject/Items/Prototype/Item_WoodPrototype.asset` | Modified | Menautkan `droppedPrefab` ke `Assets/Prefabs/Items/SpawnWood.prefab`. |
+| **Editor Setup Tool** | `Assets/Editor/SpawnWoodDropSetup.cs` | Created | Otomasi pembuatan prefab `SpawnWood`, penyelarasan `Item_WoodPrototype`, serta perbaikan wiring & stage awal `CuttableTree` di scene aktif. |
+| **Live Editor Bridge** | `Assets/Editor/LiveSocketBridge.cs` | Modified | Menambahkan endpoint `/inspect_trees` dan `/setup_spawn_wood`. |
+| **Scene Aktif (Memory)** | `0 (38)` (`ENVIRONMENT ----------------/Pohon tebang`, `Pohon tebang (2)`) | Modified | Menghapus template sementara `SpawnWood`, memasang `dropPrefab = SpawnWood.prefab`, memperbaiki `cutStump = SISA`, menyusun 4 tahap `treeStages`, dan mematikan `Tebang 1-3`/`Ceblok`/`SISA` di kondisi awal (belum di-`Save` permanen dari Editor saat pencatatan ini). |
+
+### C. Status Verifikasi Sesi
+- Seluruh script Editor baru dan perubahan `LiveSocketBridge.cs` terkompilasi di Unity Editor (`*** Tundra build success`, 0 error compile) dan berhasil dieksekusi langsung melalui `/setup_spawn_wood`.
+- Hasil `/inspect_trees` setelah eksekusi memastikan `Pohon tebang` dan `Pohon tebang (2)` memiliki `dropPrefab = Assets/Prefabs/Items/SpawnWood.prefab`, `cutStump = SISA`, `stages` 4 fase (`OAK LOD Variant` aktif, `Tebang 1-3` nonaktif), `Ceblok` & `SISA` nonaktif, serta validasi raycast layer `Ground` (`terrainHit = True` pada titik jatuh di sekitar kedua pohon).
+- Catatan: Pengujian visual dan mekanik di Play Mode (menebang hingga jatuh, spawn 3 `SpawnWood`, animasi pantul/putar di tanah, dan auto-pickup masuk ke quest `obj_KumpulKayu`) belum dijalankan langsung dan siap diuji di Unity Editor (`Ctrl+S` disarankan setelah cocok).
+
+
+---
+
+## Point 163 – Penggantian Model Kayu di Tangan Pemain (`mixamorig:RightHand/Wood`) dengan Mesh `pineTree.017` (30 November 2026)
+
+### A. Ringkasan Perubahan Teknis
+
+1. **Penggantian Model Kayu Genggaman (`PlayerArmature/.../mixamorig:RightHand/Wood` di Scene `0 (38)`):**
+   - Mengganti model kubus lama (`Cube`) pada objek `Wood` di dalam `rightHandItemContainer` (`mixamorig:RightHand`) dengan struktur container + child `Visual` bermesh `pineTree.017` dan material `chopPineTreed` + `pineTree-TreeCrossSection` yang sama persis dengan prefab drop `SpawnWood.prefab`.
+   - Menghapus komponen `MeshFilter`, `MeshRenderer`, dan `BoxCollider` lama di root `Wood`, serta membersihkan 1 objek duplikat `Wood` berlebih di dalam `mixamorig:RightHand` agar `PlayerItemController.rightHandItemContainer.Find("Wood")` selalu mereferensikan model tunggal yang benar.
+   - Menyelaraskan orientasi & ukuran child `Visual` di bawah `Wood` (`localPosition = (-0.419, 0.235, 0.058)`, `localRotation = Euler(0°, 71.27°, 0°)` di tangan): memutar `Visual` `Euler(90°, 0°, 0°)` dengan skala `0.72` (menghasilkan ukuran dunia bounding `≈ 0.118 × 0.142 × 0.395 m`) dan menggeser posisi lokalnya tepat ke `-bounds.center` agar kayu berada simetris di pusat genggaman tangan serta menumpuk rapi saat `PlayerItemController` menduplikasi stack (`handStackOffset`).
+   - Memastikan `Wood` nonaktif di kondisi awal (`active = false`) hingga diaktifkan oleh `PlayerItemController.UpdateHandVisual()` saat pemain mengambil kayu.
+
+2. **Ekstensi Otomasi Editor (`Assets/Editor/SpawnWoodDropSetup.cs`, `Assets/Editor/LiveSocketBridge.cs`):**
+   - Menambahkan metode `ApplyHandWoodSetup()` dan menu `Wirabaya/Items/Replace Hand Wood Visual` pada `SpawnWoodDropSetup.cs` dengan dukungan `Undo` serta penandaan scene dirty.
+   - Menambahkan endpoint `/setup_hand_wood` pada `LiveSocketBridge.cs`.
+
+### B. Tabel Rekapitulasi Berkas yang Dimodifikasi (30 November 2026)
+
+| Kategori Berkas | Lokasi File | Status | Deskripsi Pekerjaan |
+| :--- | :--- | :---: | :--- |
+| **Editor Setup Tool** | `Assets/Editor/SpawnWoodDropSetup.cs` | Modified | Menambahkan `ApplyHandWoodSetup()` untuk mengganti model kayu di tangan pemain dengan `pineTree.017`, membersihkan duplikat, dan memusatkan pivot `Visual`. |
+| **Live Editor Bridge** | `Assets/Editor/LiveSocketBridge.cs` | Modified | Menambahkan endpoint `/setup_hand_wood`. |
+| **Scene Aktif (Memory)** | `0 (38)` (`.../mixamorig:RightHand/Wood`) | Modified | Mengganti mesh kubus menjadi `Wood/Visual` (`pineTree.017`), menghapus duplikat `Wood` ke-2 & `BoxCollider` lama, dan menyetel status awal nonaktif (perlu `Ctrl+S` di Unity Editor). |
+
+### C. Status Verifikasi Sesi
+- Kompilasi Editor berhasil (`Command exited with code 0`), eksekusi `/setup_hand_wood` mengonfirmasi `mesh = pineTree.017`, `worldSize = [0.118, 0.142, 0.395]`, `removedDuplicates = 1`, dan `/inspect_trees` memastikan hanya 1 objek `Wood` tersisa pada `mixamorig:RightHand`.
+- Catatan: Tampilan genggaman dan tumpukan beberapa kayu di tangan saat berlari/berdiri di Play Mode belum diuji langsung setelah penggantian model ini (`Ctrl+S` disarankan setelah dicek di Play Mode).
+
+
+---
+
+## Point 164 – Audit & Wiring Lengkap Alur 1 / Quest 1 (`QAct1Prototype 1`) di Scene `Alur 1` (30 November 2026)
+
+### A. Ringkasan Masalah yang Ditemukan & Perbaikan Teknis
+
+1. **Sinkronisasi Bicara Nenek (`NPC_Nenek` / `obj_BicaraNenek1`):**
+   - **Temuan:** `NPCDialogueTrigger` pada `ALIVE ---------------------/NPC_Nenek` memiliki `playerCamera = null` dan `choiceCamera = null` padahal `Act1Prototype 1.asset` memakai `cameraType = 1` (Player) serta node bercabang `hasChoices = 1`; selain itu `obj_BicaraNenek1` selesai terlalu dini pada `InteractObject.objectiveId` saat awal menekan `F` sebelum dialog selesai.
+   - **Perbaikan:** Menautkan `playerCamera` ke `ALIVE ---------------------/PlayerManager/PlayerArmature/DialogueCam` dan `choiceCamera` ke `MainChoiceCam` (terhubung ke `ChoiceWallDetector` -> `FrontChoiceCam`), memindahkan `obj_BicaraNenek1` ke `NPCDialogueTrigger.completeObjectiveIdOnEnd`, dan mengosongkan `InteractObject.objectiveId` sehingga objektif selesai bersamaan dengan berakhirnya dialog dan aktifnya `AxeDropPrototype`.
+
+2. **Alur Kapak & Anti Soft-Lock (`PlayerArmature`, `AxeDropPrototype`, `PlayerControl`, `PlayerItemController`, `DroppedItem`, `TreeCuttingMinigame`):**
+   - **Temuan:** `mixamorig:RightHand` menyimpan 2 objek `kapaks (1)` dengan salah satunya (`lpos = (-0.284, 0.251, 0.159)`) aktif sejak awal permainan, sedangkan `PlayerControl.swordInHand` & `swordInSheath` masih menunjuk `mixamorig:Hips/medievalSword` sehingga mengambil `AxeDropPrototype` tidak pernah membuka kapak (`IsHoldingAxe()` bernilai `false`). Selain itu, `DroppedItem` memblokir pengambilan item saat `!isSwordSheathed`, dan membawa sebagian kayu (`3/5` dari pohon pertama) mencegah interaksi/drawing kapak di pohon kedua.
+   - **Perbaikan Scene:** Menyisakan 1 `kapaks (1)` di posisi genggaman tangan (`lpos = (0.036, 0.35, 0.06)`) dengan status awal nonaktif (`active = false`), menautkan `PlayerControl.swordInHand` ke `kapaks (1)`, mengosongkan `swordInSheath = null`, memastikan `AxeDropPrototype` berstatus awal nonaktif (`active = false`), dan mengisi `PlayerInteraction.playerCamera` ke `MainCamera`.
+   - **Perbaikan Skrip:**
+     - `Assets/Scripts/Player/FreeflowCombat/PlayerControl.cs`: Menambahkan `IsAxeWeaponEquipped()`, `UnlockWeapon(bool autoDraw)`, `ForceSheathImmediate()`, dan `ForceDrawImmediate()` (tetap menjaga `UnlockWeapon()` tanpa parameter).
+     - `Assets/Scripts/Player/Interact/PlayerItemController.cs`: Otomatis memanggil `UnlockWeapon(autoDraw: true)` saat memungut item senjata bertipe kapak (`"kapak"`/`"axe"`), otomatis menyarungkan senjata (`ForceSheathImmediate()`) saat memungut item resource (`SpawnWood`), mencegah `UpdateHandVisual()` menonaktifkan tulang jari `mixamorig:*` / `HandSocket` atau kapak aktif saat tangan kosong, serta menambahkan `SuspendHandVisualForTool(bool)`, `IsHoldingItemNamed(string)`, dan `ConsumeOneItem()`.
+     - `Assets/Scripts/Items/DroppedItem.cs`: Menjaga syarat sarung senjata pada `OnTriggerStay` khusus untuk senjata non-kapak (`!playerControl.IsAxeWeaponEquipped()`), sehingga `SpawnWood` langsung bisa dipungut setelah menebang tanpa harus menekan `R` manual.
+     - `Assets/StarterAssets/ThirdPersonController/Scripts/ThirdPersonController.cs`, `Assets/Scripts/Player/Interact/ObjectInteract.cs`, dan `Assets/Scripts/Minigames/TreeCuttingMinigame.cs`: Menambahkan `HasAxeAccess()` dan penukaran visual sementara (`PrepareAxeVisualForChopping()` -> pulih di `CleanupMinigameSession()`) agar pemain tetap dapat menebang pohon berikutnya meski sedang membawa tumpukan kayu sebagian di tangan.
+
+3. **Penyelarasan `CampfireBuilder` (`CampfireBlueprint.cs` / `obj_BuatCampfire`):**
+   - **Temuan:** Root + `BoxCollider` `CampfireBuilder` terpisah ~13,6 m di `(-441.762, 33.92, 21.718)` dari visual potongan kayu & `VFX_Fire_01_Big_Smoke` (`Z ≈ 8.1` di halaman depan `whereIsNenekHome`), jumlah elemen `hologramPieces` & `woodPieces` masih 8 padahal `QAct1Prototype 1` menargetkan `5`, dan pemasangan kayu tidak mengonsumsi item `Wood` di tangan pemain.
+   - **Perbaikan:** Memusatkan `CampfireBuilder` ke `(-441.008, 33.747, 8.229)` (`groundHitY = 33.747`) sambil mempertahankan posisi dunia ke-10 child visualnya, menyetel `BoxCollider` di `center = (0, 0.12, 0)` / `size = (0.45, 0.35, 0.45)` (dunia `2.25 × 1.75 × 2.25 m`), memangkas array `hologramPieces` & `woodPieces` menjadi 5 pasangan sejajar (menonaktifkan potongan indeks `5..7`), serta memperbarui `CampfireBlueprint.cs` dengan opsi `progressPerPiece = true`, `requireAndConsumeHeldWood = true`, `completeObjectiveId = "obj_BuatCampfire"`, `requireObjectiveId = "obj_KumpulKayu"`, sementara `InteractObject.objectiveId = ""` dan `requireCompletedObjectiveId = "obj_KumpulKayu"` agar taruhan ke-5 langsung menyalakan `FinalMesh`, menghabiskan 5 kayu di tangan, dan menuntaskan Quest 1 menuju `QAct1Prototype 2`.
+
+4. **Otomasi & Inspeksi Editor (`Assets/Editor/Quest1WiringTool.cs`, `Assets/Editor/LiveSocketBridge.cs`):**
+   - Membuat `Quest1WiringTool.cs` (`InspectQuest1()`, `ApplyQuest1Setup()`, menu `Wirabaya/Quests/Setup Alur 1 Quest 1`) dan menambahkan endpoint `/inspect_quest1` serta `/setup_quest1` pada `LiveSocketBridge.cs`.
+
+### B. Tabel Rekapitulasi Berkas yang Dimodifikasi / Ditambahkan (30 November 2026)
+
+| Kategori Berkas | Lokasi File | Status | Deskripsi Pekerjaan |
+| :--- | :--- | :---: | :--- |
+| **Kontrol Senjata Pemain** | `Assets/Scripts/Player/FreeflowCombat/PlayerControl.cs` | Modified | Menambahkan `IsAxeWeaponEquipped()`, `UnlockWeapon(bool autoDraw)`, `ForceSheathImmediate()`, dan `ForceDrawImmediate()`. |
+| **Kontrol Item Tangan** | `Assets/Scripts/Player/Interact/PlayerItemController.cs` | Modified | Auto-draw kapak, auto-sheath saat pungut resource, proteksi tulang jari `mixamorig:*` & `HandSocket`, serta `SuspendHandVisualForTool`, `IsHoldingItemNamed`, `ConsumeOneItem`. |
+| **Pickup Item** | `Assets/Scripts/Items/DroppedItem.cs` | Modified | Membolehkan pickup item tanpa harus menekan `R` manual saat senjata yang dipakai adalah kapak (`IsAxeWeaponEquipped()`). |
+| **Kontroler & Interaksi** | `Assets/StarterAssets/ThirdPersonController/Scripts/ThirdPersonController.cs`, `Assets/Scripts/Player/Interact/ObjectInteract.cs` | Modified | Menambahkan `HasAxeAccess()` dan memakainya pada `CanInteractNow()` untuk syarat kapak. |
+| **Minigame Tebang Pohon** | `Assets/Scripts/Minigames/TreeCuttingMinigame.cs` | Modified | Menggunakan `HasAxeAccess()` dan menyembunyikan sementara visual kayu di tangan agar kapak tampil saat menebang pohon berikutnya. |
+| **Campfire Quest 1** | `Assets/Scripts/Quest/CampfireQuest/CampfireBlueprint.cs` | Modified | Menambahkan mode `progressPerPiece` dan `requireAndConsumeHeldWood` agar selaras 5 kayu & langsung menyalakan `FinalMesh` pada langkah ke-5. |
+| **Editor Tool & Bridge** | `Assets/Editor/Quest1WiringTool.cs`, `Assets/Editor/LiveSocketBridge.cs` | Created / Modified | Menambahkan inspeksi & setup otomatis Quest 1 (`/inspect_quest1`, `/setup_quest1`). |
+| **Scene Aktif (Memory)** | `Assets/Alur/Alur 1.unity` (`Alur 1`) | Modified | Setup wiring lengkap `NPC_Nenek`, `PlayerArmature`, `AxeDropPrototype`, `CampfireBuilder`, serta pembersihan duplikat `kapaks (1)` (`isDirty: true`, perlu `Ctrl+S` di Unity Editor). |
+
+### C. Status Verifikasi Sesi
+- Seluruh perubahan C# terkompilasi bersih di Unity Editor (`LiveSocketBridge` aktif merespons `/setup_quest1`, `/inspect_quest1`, dan `/ping` pada scene `Alur 1` tanpa error kompilasi pada `Editor.log`).
+- Hasil `/inspect_quest1` pasca-setup mengonfirmasi: `NPC_Nenek` terhubung ke `DialogueCam` & `MainChoiceCam` dengan `completeObjectiveIdOnEnd = obj_BicaraNenek1`; hanya 1 `kapaks (1)` di `mixamorig:RightHand` (`active = false`) terhubung ke `PlayerControl.swordInHand`; `AxeDropPrototype` `active = false` dengan `Item_AxePrototype`; `Pohon tebang` & `Pohon tebang (2)` memakai `SpawnWood.prefab` (`dropAmount = 3`); dan `CampfireBuilder` berpusat di `(-441.008, 33.747, 8.229)` (`BoxCollider` `[2.25, 1.75, 2.25]`) dengan 5 `hologramPieces`, 5 `woodPieces`, `progressPerPiece = true`, serta `requireAndConsumeHeldWood = true`.
+- **Belum dijalankan:** Pengujian langsung Play Mode end-to-end Quest 1 (`Bicara Nenek -> Ambil Kapak -> Tebang 2 Pohon & Pungut 5 SpawnWood -> Pasang 5 Kayu Campfire -> FinalMesh menyala -> Transisi ke Quest 2`) disiapkan untuk diuji langsung oleh pengguna di Unity Editor lalu menyimpan scene (`Ctrl+S`).
+
+
+---
+
+## Point 165 – Implementasi Pintu (`F`), Penonaktifan Skill `E`, Cutscene Pembuka, Chapter 1 Banner, & Alur Quest 1 Baru di `Alur 1` (30 November 2026)
+
+### A. Ringkasan Perubahan Teknis
+
+1. **Pintu Rumah Interaktif Tombol `F` (`door.001`) & Penonaktifan Skill Tombol `E` (`SnapTrapSkill`):**
+   - **Matikan Skill `E`:** Menonaktifkan komponen `SnapTrapSkill` (`enabled = false`, `skillKey = E`) pada `PlayerArmature` di scene `Alur 1`.
+   - **Perbaikan `Assets/Scripts/Interfaces/Door.cs` (`InteractDoor`):** Menambahkan sinkronisasi teks interaksi otomatis (`"Tekan F untuk Buka Pintu"` / `"Tekan F untuk Tutup Pintu"`), dukungan audio buka/tutup (`AudioSource` + `Door Open.wav` & `Door Close.wav`), inisialisasi aman di `Awake()`, serta method `SetOpenImmediate(bool)`, `OpenDoorProgrammatic()`, dan `CloseDoorProgrammatic()` untuk cutscene pembuka.
+   - **Setup Scene `whereIsNenekHome/door.001`:** Memasang layer `Interactable (7)`, `BoxCollider` tepat pada ukuran mesh pintu (`size = (0.853, 1.959, 0.173)`, `center = (-0.402, 0, 0)`), `AudioSource`, `InteractDoor` (`openAngle = 90°`), dan `InteractObject` (`useAreaTrigger = false`) yang terhubung ke `InteractDoor.ToggleOpenClose()`.
+
+2. **Cutscene Pembuka In-Scene & Notifikasi Chapter 1 (`Alur1IntroSequence.cs`, `ChapterBannerUI.cs`, `QuestUI.cs`):**
+   - **Menghindari Konflik `QuestUI.Start()`:** Memperbarui `Assets/Scripts/Quest/QuestUI.cs` agar `Start()`, `ShowQuest()`, dan `Clear()` tidak menonaktifkan GameObject induk ketika `QuestUI` berbagi GameObject dengan `QuestManager` (hanya menyembunyikan `titleText` & `objectiveText`), sehingga `QuestManager.autoStartQuest = null` aman hingga dipicu oleh cutscene intro.
+   - **`Assets/Scripts/UI/ChapterBannerUI.cs` & Objek `ChapterBannerUI` di `Canvas`:** Membuat banner notifikasi atas-tengah non-blocking (`CanvasGroup` fade-in/hold/fade-out, garis emas, teks `"CHAPTER 1"` / `"PERAPIAN DI TEPI HUTAN"`, dan `notify_01.wav`).
+   - **`Assets/Scripts/Cutscenes/Alur1IntroSequence.cs`, `IntroDoorCamera`, & `Alur1IntroManager`:** Saat scene dimulai, cutscene mengunci input pemain, menyembunyikan elemen HUD (`BloodOverlay`, `Stamina`, `Crosshair`) tanpa mematikan `FadePanel` (`ScreenFader`), menempatkan Wirabaya di dalam rumah belakang pintu `(-446.39, 34.00, 19.70)`, membuka `door.001`, menggerakkan Wirabaya berjalan keluar melewati pintu ke halaman depan `(-446.05, 33.97, 17.68) -> (-445.73, 33.88, 15.75)`, menutup pintu kembali, mengembalikan kamera gameplay dari `IntroDoorCamera` ke `PlayerFollowCamera`, menyalakan kembali seluruh HUD, memunculkan `ChapterBannerUI`, lalu memulai `QAlur1_Quest1`.
+
+3. **Alur Baru Quest 1: Masuk Rumah Ambil Kapak -> Tebang Pohon -> Lepas Kapak (`Q`) untuk Ambil Kayu -> Campfire -> Bicara Nenek:**
+   - **Prefab & Item Kapak (`Assets/Prefabs/Items/SpawnKapak.prefab`, `Assets/ScriptableObject/Items/Alur1/Item_AxeAlur1.asset`):** Menduplikasi model `kapaks (1)` dari tangan Wirabaya menjadi prefab `SpawnKapak.prefab` (`DroppedItem`, `Rigidbody`, `BoxCollider` trigger, glow VFX, `groundLayer = Ground | NoJump = 10240`), ditempatkan di dalam rumah (`(-448.60, 34.01, 21.80)`) dan disetel sebagai `ItemType.Resource` (`heldModelName = "kapaks (1)"`, `questObjectiveId = "obj_AmbilKapak"`, `maxStackSize = 1`). `AxeDropPrototype` lama dimatikan dan `PlayerControl.swordInHand/swordInSheath` dikosongkan agar kapak memakai sistem item tangan yang harus di-drop dengan `Q` sebelum memegang item lain.
+   - **Hint Tangan Penuh (`Assets/Scripts/Player/Interact/PlayerInteraction.cs`, `Assets/Scripts/Items/DroppedItem.cs`, `Assets/Scripts/Player/Interact/PlayerItemController.cs`):** Menambahkan `PlayerInteraction.ShowExternalPrompt()` agar saat pemain mencoba mengambil `SpawnWood` ketika masih memegang kapak (`CanPickup` menolak), layar menampilkan `"Tangan penuh kapak! Tekan [Q] untuk melepas dulu"`, sekaligus memblokir tombol `Q` saat game pause atau movement dikunci cutscene.
+   - **Integrasi Pohon & Campfire (`Assets/Scripts/Minigames/CuttableTree.cs`):** Menambahkan `objectiveIdOnFell` & `onTreeFelled` pada `CuttableTree`. Pada `Alur 1`, pohon aktif memakai `dropAmount = 5` dan `objectiveIdOnFell = "obj_TebangPohon"`, sedangkan `CampfireBuilder` diatur memakai `requireObjectiveId = "obj_TebangPohon"` agar hologram api unggun langsung muncul di halaman seketika pohon tumbang.
+   - **Aset Quest & Dialog Baru (`Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest1.asset`, `Act1_Alur1_NenekSetelahApi.asset`):**
+     1. `obj_AmbilKapak` (`Collect`, `1`): `"Masuk ke rumah dan ambil kapak"`
+     2. `obj_TebangPohon` (`Interact`, `1`): `"Cari dan tebang pohon kayu manis"`
+     3. `obj_KumpulKayu` (`Collect`, `5`): `"Lepas kapak [Q] lalu ambil 5 kayu"`
+     4. `obj_BuatCampfire` (`Interact`, `5`): `"Nyalakan api unggun di halaman depan"`
+     5. `obj_BicaraNenek1` (`Talk`, `1`): `"Bicara dengan Nenek"` (penutup Quest 1 pada `NPC_Nenek` setelah `obj_BuatCampfire` selesai, memakai dialog baru `Act1_Alur1_NenekSetelahApi.asset`).
+
+4. **Otomasi Setup (`Assets/Editor/Quest1WiringTool.cs`, `Assets/Editor/LiveSocketBridge.cs`):**
+   - Menambahkan `InspectDoorAndHouse()` (`/inspect_door_house`) dan `ApplyAlur1FullSetup()` (`/setup_alur1_full`, menu `Wirabaya/Quests/Setup Alur 1 Full Flow (Door + Intro + Quest 1)`). Scene backup `0 (38)` tidak diubah.
+
+### B. Tabel Rekapitulasi Berkas yang Dimodifikasi / Ditambahkan (30 November 2026)
+
+| Kategori Berkas | Lokasi File | Status | Deskripsi Pekerjaan |
+| :--- | :--- | :---: | :--- |
+| **Pintu Rumah** | `Assets/Scripts/Interfaces/Door.cs` | Modified | Tambah sync prompt Buka/Tutup (`F`), Audio open/close, `SetOpenImmediate`, `OpenDoorProgrammatic`, `CloseDoorProgrammatic`. |
+| **Cutscene & Banner** | `Assets/Scripts/Cutscenes/Alur1IntroSequence.cs`, `Assets/Scripts/UI/ChapterBannerUI.cs` | Created | Cutscene keluar pintu rumah di awal scene, kontrol HUD/kamera intro, dan banner animasi Chapter 1. |
+| **Quest & UI Safeguard** | `Assets/Scripts/Quest/QuestUI.cs`, `Assets/Scripts/Minigames/CuttableTree.cs` | Modified | Lindungi GameObject `QuestManager` dari `SetActive(false)` di `QuestUI`; tambah `objectiveIdOnFell` & `onTreeFelled` di `CuttableTree`. |
+| **Drop & Interaksi Hint** | `Assets/Scripts/Player/Interact/PlayerInteraction.cs`, `Assets/Scripts/Items/DroppedItem.cs`, `Assets/Scripts/Player/Interact/PlayerItemController.cs` | Modified | Prompt eksternal saat tangan penuh (`Tekan [Q] untuk melepas dulu`) & kunci drop `Q` saat cutscene/pause. |
+| **Item & Prefab Kapak** | `Assets/ScriptableObject/Items/Alur1/Item_AxeAlur1.asset`, `Assets/Prefabs/Items/SpawnKapak.prefab`, `Assets/Prefabs/Items/SpawnWood.prefab` | Created / Modified | Item kapak tipe `Resource` (`droppedPrefab = SpawnKapak.prefab`) dan layer lantai rumah + terrain (`10240`). |
+| **Data Quest & Dialog** | `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest1.asset`, `Assets/ScriptableObject/Quests/Alur1/Act1_Alur1_NenekSetelahApi.asset` | Created | Urutan Quest 1 baru (`Ambil Kapak -> Tebang Pohon -> Kumpul Kayu -> Buat Campfire -> Bicara Nenek`). |
+| **Editor Setup & Bridge** | `Assets/Editor/Quest1WiringTool.cs`, `Assets/Editor/LiveSocketBridge.cs` | Modified | Menambahkan `/inspect_door_house` dan `/setup_alur1_full`. |
+| **Scene Aktif (Memory)** | `Assets/Alur/Alur 1.unity` (`Alur 1`) | Modified | Wiring penuh pintu `F`, matikan `SnapTrapSkill`, `SpawnKapak` di rumah, `IntroDoorCamera`, `ChapterBannerUI`, `Alur1IntroManager`, pohon, `CampfireBuilder`, & `NPC_Nenek` (`isDirty: true`, perlu `Ctrl+S` di Unity). |
+
+### C. Status Verifikasi Sesi
+- Kompilasi seluruh skrip baru dan modifikasi bersih tanpa compile error di Unity `Editor.log`, serta `/setup_alur1_full`, `/inspect_quest1`, dan `/inspect_door_house` terverifikasi sukses pada scene `Alur 1`.
+- Inspeksi live memastikan `door.001` ber-layer `Interactable(7)` dengan collider presisi dan callback `InteractDoor.ToggleOpenClose()`, `SnapTrapSkill.enabled = false`, `SpawnKapak` aktif di dalam rumah dengan `groundLayer = 10240`, `QuestManager` terhubung ke `QAlur1_Quest1`, `CampfireBuilder` disyaratkan `obj_TebangPohon`, dan `NPC_Nenek` terhubung ke `Act1_Alur1_NenekSetelahApi`.
+- **Belum dijalankan:** Uji coba Play Mode langsung untuk cutscene pembuka pintu, buka-tutup pintu `F`, posisi `SpawnKapak`, drop kapak `[Q]` untuk mengambil kayu, hologram campfire setelah pohon jatuh, hingga dialog Nenek (disarankan simpan `Ctrl+S` setelah diuji).
+
+
+---
+
+## 166. Perbaikan Alur 1: Interact Kapak [F], Transisi FadeOut & Sembunyi Objective Awal, Split 2 Pohon Kayu, Kamera Intro & Dialog/Choice Nenek (30 November 2026)
+
+### A. Ringkasan Perubahan
+1. **Kapak Wajib Interact `[F]` (Tanpa Auto-Collect):**
+   - Menambahkan flag `requireInteractToPickup` dan metode `TryInteractPickup()` di `Assets/Scripts/Items/DroppedItem.cs` (saat `true`, `SphereCollider` auto-pickup tidak dibuat dan `OnTriggerStay` dilewati).
+   - Menambahkan opsi `allowBothRaycastAndTrigger` di `Assets/Scripts/Player/Interact/ObjectInteract.cs` serta dukungan di `Assets/Scripts/Player/Interact/PlayerInteraction.cs` (raycast dekat `<= 3.5m` + area trigger, dan prioritas `ShowExternalPrompt` saat tangan penuh).
+   - Memperbarui `Assets/Prefabs/Items/SpawnKapak.prefab` (`Layer Interactable(7)`, `BoxCollider` `2.2x1.6x2.2`, `InteractObject`: `"Tekan F untuk Ambil Kapak"`, `DroppedItem.requireInteractToPickup = true`) dan menempatkannya di lantai terbuka dalam rumah `(-446.25, 34.103, 22.15)` agar aman untuk diambil maupun dipungut ulang setelah di-drop `[Q]`.
+
+2. **Hapus Tulisan `"Objective"` Placeholder di Awal & Tambah Transisi Fade Out/In Cutscene:**
+   - Memperbarui `Assets/Scripts/Quest/QuestUI.cs` dengan `Awake()` yang langsung mengosongkan dan menonaktifkan `titleText` & `objectiveText` bila belum ada quest aktif (`QuestManager.Instance == null || QuestManager.Instance.currentQuest == null`).
+   - Memperbarui `Assets/Scripts/UI/ScreenFader.cs` dengan overload `FadeOut(float)`, `FadeIn(float)`, dan `SetBlackImmediate()`.
+   - Memperbarui `Assets/Scripts/Cutscenes/Alur1IntroSequence.cs`: langsung hitam (`SetBlackImmediate`) + sembunyikan `TitleText`/`ObjectiveText` & kunci kamera `IntroDoorCamera` sejak `Awake()`/`Start()`, memutar cutscene keluar pintu, lalu menjalankan `ScreenFader.FadeOut(0.45f)` -> saat layar hitam menutup pintu, menyelaraskan sudut `ThirdPersonController`, memindahkan kamera ke `PlayerFollowCamera` (di luar rumah dengan blend Cut), menyalakan HUD -> `ScreenFader.FadeIn(0.45f)` -> menampilkan `ChapterBannerUI` -> memulai `QAlur1_Quest1`.
+
+3. **Pembagian Drop Kayu di 2 Pohon Tebang & Target Quest 1:**
+   - Memecah `dropAmount` pada 2 pohon aktif di `Alur 1`: `ENVIRONMENT ----------------/Pohon tebang` menjadi `3` kayu dan `ENVIRONMENT ----------------/Pohon tebang (2)` menjadi `2` kayu (total tepat `5` kayu).
+   - Memperbarui `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest1.asset` objective `obj_TebangPohon` dari `1` menjadi `2` (`"Cari dan tebang 2 pohon kayu manis"`).
+
+4. **Perbaikan Kamera Awal Terhalang Pintu:**
+   - Menemukan penyebab utama seluruh kamera (`IntroDoorCamera` & kamera dialog/choice Nenek) kalah prioritas: `PlayerFollowCamera` di `Alur 1` tersimpan dengan `Priority = 763`. Direset ke `Priority = 10` (serta menonaktifkan VCam ganda di `PlayerArmature`, menonaktifkan `DeathCamera` / `LeftParryCam` / `RightParryCam` saat default).
+   - Menempatkan `finishOutsidePosition` ke `(-445.345, 33.81, 13.436)` (`5.2m` di depan `door.001`) dan `IntroDoorCamera` (`Priority = 100`) di `(-447.152, 36.117, 12.119)`. Raycast live mengonfirmasi `introCamHitsToPlayer: []` dan `followCamHitsToPlayer: []`.
+
+5. **Perbaikan Kamera Nenek Terhalang Kayu & Kamera Choice:**
+   - Karena `PlayerFollowCamera` sebelumnya ber-`Priority = 763`, `DialogueManager.SwitchCamera` (`Priority = 20`) untuk `NpcDialogueCam`, `DialogueCam`, `MainChoiceCam`, dan `FrontChoiceCam` tidak pernah menang; selain itu posisi `NPC_Nenek` sebelumnya menempel dinding `walls.005` (`z = 26.04`) dan `CinemachineCollider` pada kamera dialog/choice dalam keadaan mati.
+   - Menggeser `NPC_Nenek` sedikit ke area ruangan yang bersih di `(-449.35, 34.107, 24.75)` dan mengaktifkan `CinemachineCollider` (`Obstacle(12)`, `PullCameraForward`) pada `DialogueCam`, `MainChoiceCam`, `FrontChoiceCam`, dan `NpcDialogueCam`. Menyimpan scene `Assets/Alur/Alur 1.unity`.
+
+### B. Tabel Rekapitulasi Berkas yang Dimodifikasi (30 November 2026)
+
+| Kategori Berkas | Lokasi File | Status | Deskripsi Pekerjaan |
+| :--- | :--- | :---: | :--- |
+| **Pickup & Interaksi** | `Assets/Scripts/Items/DroppedItem.cs`, `Assets/Scripts/Player/Interact/ObjectInteract.cs`, `Assets/Scripts/Player/Interact/PlayerInteraction.cs` | Modified | Mode pickup manual `[F]` tanpa auto-collect, raycast+trigger gabungan, & prioritas prompt eksternal. |
+| **Fade & Quest HUD** | `Assets/Scripts/UI/ScreenFader.cs`, `Assets/Scripts/Quest/QuestUI.cs`, `Assets/Scripts/Cutscenes/Alur1IntroSequence.cs` | Modified | Sembunyikan `"Objective"` placeholder di `Awake`, tambah `FadeOut`/`FadeIn` berdurasi kustom, & snap kamera bebas pintu. |
+| **Prefab & Quest Data** | `Assets/Prefabs/Items/SpawnKapak.prefab`, `Assets/ScriptableObject/Items/Alur1/Item_AxeAlur1.asset`, `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest1.asset` | Modified | `SpawnKapak` interact `[F]` + `obj_TebangPohon` `targetAmount = 2`. |
+| **Editor Tool & Bridge** | `Assets/Editor/Quest1WiringTool.cs`, `Assets/Editor/LiveSocketBridge.cs` | Modified | Tambah `/inspect_cameras_nenek`, perbaikan `Priority` kamera, `CinemachineCollider`, split 2 pohon (`3+2`), posisi `SpawnKapak` & `NPC_Nenek`, serta auto-save `Alur 1.unity`. |
+| **Scene Aktif (Saved)** | `Assets/Alur/Alur 1.unity` | Modified & Saved | Seluruh perubahan diterapkan & disimpan (`isDirty: false`), `0 (38).unity` tetap utuh sebagai backup. |
+
+### C. Status Verifikasi Sesi
+- Kompilasi bersih di Unity `Editor.log` (`Tundra build success`, 0 error C#) dan `/setup_alur1_full` berhasil menyimpan `Assets/Alur/Alur 1.unity` (`isDirty: false`).
+- Verifikasi live `/inspect_cameras_nenek` dan `/inspect_quest1`: `PlayerFollowCamera` (`Priority = 10`), `IntroDoorCamera` (`Priority = 100`), `DeathCamera`/`LeftParryCam`/`RightParryCam` nonaktif default, `introCamHitsToPlayer = []`, `followCamHitsToPlayer = []`, `SpawnKapak` di `(-446.25, 34.103, 22.15)` dengan `requireInteractToPickup = true`, serta `Pohon tebang` = `3` & `Pohon tebang (2)` = `2`.
+- **Belum dijalankan (runtime Play Mode):** Uji coba alur Play Mode penuh di Unity (cutscene pintu + `FadeOut`/`FadeIn`, ambil kapak `F`, tebang 2 pohon, lepas kapak `Q`, kumpul 5 kayu ke campfire, dan dialog/choice kamera Nenek) perlu diverifikasi langsung saat playtest.
+
+
+---
+
+## 167. Perbaikan Alur 1 Lanjutan: Damage Api Unggun, Visual Kapak Saat Menebang, Hologram Setelah 1 Pohon, Kapak di Gudang, Sekat Ruang Nenek & Hapus VFX Tembus Dinding (30 November 2026)
+
+### A. Ringkasan Perubahan
+1. **Damage Ketika Dekat Api Unggun (`CampfireDamageZone`):**
+   - Menambahkan skrip [`Assets/Scripts/Quest/CampfireQuest/CampfireDamageZone.cs`](Assets/Scripts/Quest/CampfireQuest/CampfireDamageZone.cs) pada child `FireDamageTrigger` di dalam `CampfireBuilder/FinalMesh`, diposisikan tepat di pusat nyala api `(-441.243, 34.17, 8.127)`.
+   - Menambahkan properti `IsDead` di `Assets/Scripts/Player/PlayerStatus.cs`.
+   - Saat api unggun sudah menyala (`FinalMesh` aktif) dan pemain berada dalam radius dunia `1.35 m` (`maxHeightOffset = 2.0 m`), pemain terkena `10` damage tiap `0.85 detik` disertai peringatan `"Terlalu dekat dengan api unggun!"`. Saat masih berupa hologram, tidak ada damage.
+
+2. **Kapak Tetap Terlihat Saat Menebang Pohon:**
+   - Memperbaiki akar masalah pada `Assets/Scripts/Minigames/TreeCuttingMinigame.cs` (`PrepareAxeVisualForChopping()` & helper `IsItemControllerHoldingAxe`): sebelumnya `itemCtrl.SuspendHandVisualForTool(true)` menyembunyikan seluruh item `PlayerItemController`, padahal `Item_AxeAlur1` ber-`ItemType.Resource`. Kini apabila pemain sedang memegang kapak melalui `PlayerItemController`, model `kapaks (1)` dipertahankan aktif (`SuspendHandVisualForTool(false)`) di tangan Wirabaya selama berjalan menuju pohon dan sepanjang minigame menebang.
+
+3. **Kunci Interaksi Nenek & Sekat Collider Ruangan Nenek ("Tunggu Nanti"):**
+   - Menonaktifkan interaksi sementara pada `NPC_Nenek` (`InteractObject.enabled = false`, `requireCompletedObjectiveId = "obj_NenekUnlockedLater"`, serta trigger collider Nenek dinonaktifkan).
+   - Membuat collider pemblokir solid `NenekRoomBlocker` (`Layer Obstacle(12)`, `BoxCollider` `0.45 x 3.40 x 5.84`) di `(-447.95, 35.67, 24.37)` yang menyegel akses masuk ke `floor.002` (kamar Nenek). Verifikasi raycast 8 arah keluar kamar Nenek mengonfirmasi `8/8` arah tertutup rapat.
+
+4. **Hologram Campfire Aktif Setelah Tebang 1 Pohon & Pemasangan Kayu Bertahap:**
+   - Memperbarui `Assets/Scripts/Quest/QuestManager.cs` (`GetObjectiveProgress`, `HasObjectiveProgress`, `AddUnlockedObjectiveProgress`), `Assets/Scripts/Quest/CampfireQuest/CampfireBlueprint.cs` (`requireObjectiveMinProgress = 1` + hint prompt kebutuhan kayu), dan `Assets/Scripts/Player/Interact/ObjectInteract.cs` (`requireMinObjectiveProgress`).
+   - Memperbarui `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest1.asset` menjadi 4 tahap ringkas tanpa Nenek:
+     1. `obj_AmbilKapak` (`Collect`, `1`): `"Ambil kapak di gudang"`
+     2. `obj_TebangPohon` (`Interact`, `1`): `"Tebang pohon kayu manis"` -> selesai begitu pohon ke-1 tumbang, sehingga hologram `CampfireBuilder` langsung menyala!
+     3. `obj_KumpulKayu` (`Collect`, `5`): `"Lepas kapak [Q] lalu kumpul 5 kayu"` (pemain bisa langsung pasang 2–3 kayu ke hologram meskipun kurang, lalu menebang pohon ke-2 untuk sisanya).
+     4. `obj_BuatCampfire` (`Interact`, `5`): `"Pasang kayu & nyalakan api unggun"`.
+
+5. **Kapak Ditempatkan di Gudang & Hapus VFX Tembus Dinding (`Always_On_Top`):**
+   - Menempatkan `SpawnKapak` pada dek kayu terbuka `ENVIRONMENT ----------------/LINGKUNGAN RUMAH/Gudang` (`floor.003`) di koordinat `(-436.25, 33.987, 23.60)` (dekat area tong kayu di teras Gudang, mode interact `[F]`, `Layer Interactable(7)`).
+   - Menghapus `VFX_Render_Particles_Always_On_Top_01` (efek cahaya yang menembus tembok) dari `Assets/Prefabs/Items/SpawnKapak.prefab` maupun `Assets/Prefabs/Items/SpawnWood.prefab`.
+
+### B. Tabel Rekapitulasi Berkas yang Dimodifikasi / Ditambahkan (30 November 2026)
+
+| Kategori Berkas | Lokasi File | Status | Deskripsi Pekerjaan |
+| :--- | :--- | :---: | :--- |
+| **Damage Api Unggun** | `Assets/Scripts/Quest/CampfireQuest/CampfireDamageZone.cs`, `Assets/Scripts/Player/PlayerStatus.cs` | Created / Modified | Trigger radius dunia (`1.35 m`) pemberi burn damage saat `FinalMesh` aktif & properti `IsDead`. |
+| **Visual Kapak Tebang** | `Assets/Scripts/Minigames/TreeCuttingMinigame.cs` | Modified | Cegah `SuspendHandVisualForTool(true)` menyembunyikan kapak `Resource` saat menebang pohon. |
+| **Campfire Bertahap & Lock** | `Assets/Scripts/Quest/CampfireQuest/CampfireBlueprint.cs`, `Assets/Scripts/Quest/QuestManager.cs`, `Assets/Scripts/Player/Interact/ObjectInteract.cs` | Modified | Unlock hologram setelah minimal 1 progres (`1` pohon), pemasangan kayu bertahap meski < 5, & pesan UI jelas. |
+| **Prefab & Quest Data** | `Assets/Prefabs/Items/SpawnKapak.prefab`, `Assets/Prefabs/Items/SpawnWood.prefab`, `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest1.asset` | Modified | Hapus VFX `Always_On_Top` pada kedua prefab & perbarui urutan objective Quest 1 ke Gudang -> Campfire. |
+| **Editor Tool & Bridge** | `Assets/Editor/Quest1WiringTool.cs`, `Assets/Editor/LiveSocketBridge.cs` | Modified | Tambah `InspectGudangAndCampfire()` (`/inspect_gudang_campfire`), auto placement Gudang, `NenekRoomBlocker`, & `FireDamageTrigger`. |
+| **Scene Aktif (Saved)** | `Assets/Alur/Alur 1.unity` | Modified & Saved | Seluruh pembaruan diterapkan dan disimpan (`isDirty: false`). |
+
+### C. Status Verifikasi Sesi
+- Seluruh script terkompilasi bersih di Unity (`0` error C#), `/setup_alur1_full` berhasil menyimpan `Assets/Alur/Alur 1.unity` (`isDirty: false`).
+- Verifikasi live `/inspect_gudang_campfire` dan `/inspect_quest1`: `FireDamageTrigger` di `(-441.243, 34.17, 8.127)` (`r=1.35`), `SpawnKapak` di dek Gudang `(-436.25, 33.987, 23.6)` dengan `hasVfxAlwaysOnTop = false`, `spawnWoodHasAlwaysOnTopVfx = false`, `NenekRoomBlocker` mengonfirmasi `8/8` raycast keluar kamar Nenek terblokir solid, `NPC_Nenek` interact terkunci (`enabled = false`), dan `CampfireBuilder` ter-set `requireMinObjectiveProgress = 1`.
+- **Belum dijalankan (Play Mode langsung):** Uji coba Play Mode langsung untuk memastikan terasa enak di gameplay saat mengambil kapak di Gudang, menebang pohon #1 & #2 dengan kapak terlihat, memasang kayu bertahap pada hologram campfire, terkena burn damage saat mendekati api unggun menyala, dan memblokir masuk ke kamar Nenek.
+
+## 168. Revisi Alur 1 Mengikuti Cerita Asli: Buka Kamar & Dialog Awal Nenek, Kunci Pengaman Kapak, Serta Rangkaian Quest Berburu & Masak Daging Sebelum Dialog ke-2 (30 November 2026)
+
+### A. Ringkasan Perubahan
+Berdasarkan penyesuaian alur agar mengikuti cerita asli (berbicara dengan Nenek terlebih dahulu untuk menyalakan api unggun dan menyiapkan makan/daging, lalu melanjutkan rangkaian quest berburu hingga memasak daging sebelum memicu dialog lanjutan bersama Nenek):
+
+1. **Membuka Kembali Akses Kamar & Interaksi Awal `NPC_Nenek`:**
+   - Menonaktifkan `NenekRoomBlocker` (`SetActive(false)`) di bawah `whereIsNenekHome` sehingga akses masuk sisi timur ke `floor.002` terbuka kembali (`exitProbes east_+X: blocked = false`).
+   - Mengaktifkan kembali `InteractObject` (`enabled = true`, `requireCompletedObjectiveId = ""`, `interactionText = "Bicara dengan Nenek"`) dan trigger `BoxCollider` pada `NPC_Nenek` (`(-449.35, 34.107, 24.75)`).
+   - Membuat aset dialog pembuka baru `Assets/ScriptableObject/Quests/Alur1/Act1_Alur1_NenekAwal.asset` (Nenek merasa dingin/masuk angin & lapar, meminta Wirabaya menyalakan api unggun di luar rumah dan mencari daging untuk makan, sekaligus menyebut kapak ada di gudang samping rumah; dilengkapi 2 pilihan respons pemain untuk kamera pilihan `MainChoiceCam`/`FrontChoiceCam`, dengan `endDialogueAfterThis = true` di akhir setiap cabang).
+
+2. **Pembaruan Urutan Objective `QAlur1_Quest1` & Rangkaian `QuestDatabase`:**
+   - Memperbarui `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest1.asset` (`alur1_quest_01` — *Api Unggun untuk Nenek*) menjadi 5 objective berurutan:
+     1. `obj_BicaraNenek1` (`Talk`, `1`): `"Masuk ke rumah & bicara dengan Nenek"`
+     2. `obj_AmbilKapak` (`Collect`, `1`): `"Ambil kapak di gudang"`
+     3. `obj_TebangPohon` (`Interact`, `1`): `"Tebang pohon kayu manis"` (tetap membuka hologram `CampfireBuilder` setelah 1 pohon tumbang).
+     4. `obj_KumpulKayu` (`Collect`, `5`): `"Lepas kapak [Q] lalu kumpul 5 kayu"`
+     5. `obj_BuatCampfire` (`Interact`, `5`): `"Pasang kayu & nyalakan api unggun"`
+   - Mengisi `QuestDatabase.allQuests` dengan 4 quest berurutan:
+     `QAlur1_Quest1` -> `QAct1Prototype 2` (*Cari Babi*) -> `QAct1Prototype 3` (*Makan Hari ini*: `obj_KalahkanBabi`, `obj_AmbilBabi`, `obj_NyalakanApi`) -> `QAct1Prototype 4` (*Obat Penawar*: diawali `obj_BicaraNenek2`).
+
+3. **Pengaman Urutan Kapak Gudang & Transisi Dialog Nenek ke-2:**
+   - Memperbarui `Assets/Scripts/Items/DroppedItem.cs` (`TryCollectByPlayerObject`): jika `!isPlayerDrop`, `itemData.questObjectiveId == "obj_AmbilKapak"`, dan `QuestManager.Instance.IsObjectiveActive("obj_BicaraNenek1")`, pengambilan kapak di gudang ditahan dan muncul prompt `"Bicara dengan Nenek di dalam rumah terlebih dahulu!"` agar quest tidak *softlock*.
+   - Memperbarui `Assets/Scripts/Dialogue/NPCDialogueTrigger.cs` dengan `QuestDialogueOverride[] stageOverrides` sehingga saat `obj_BicaraNenek2` aktif (setelah quest memasak daging), berbicara lagi dengan `NPC_Nenek` otomatis memutar `Act1Prototype 2.asset` secara segar tanpa membawa `savedPath` dari dialog ke-1 dan menyelesaikan `obj_BicaraNenek2`.
+
+### B. Tabel Rekapitulasi Berkas yang Dimodifikasi / Ditambahkan (30 November 2026)
+
+| Kategori Berkas | Lokasi File | Status | Deskripsi Pekerjaan |
+| :--- | :--- | :---: | :--- |
+| **Dialog Multi-Tahap** | `Assets/Scripts/Dialogue/NPCDialogueTrigger.cs` | Modified | Tambah `QuestDialogueOverride[] stageOverrides` untuk memisahkan dialog awal (`obj_BicaraNenek1`) dan dialog lanjutan setelah masak daging (`obj_BicaraNenek2`). |
+| **Pengaman Urutan Item** | `Assets/Scripts/Items/DroppedItem.cs` | Modified | Cegah pengambilan `SpawnKapak` (`obj_AmbilKapak`) sebelum `obj_BicaraNenek1` selesai dan tampilkan prompt arah ke Nenek. |
+| **Data Dialog & Quest** | `Assets/ScriptableObject/Quests/Alur1/Act1_Alur1_NenekAwal.asset`, `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest1.asset` | Created / Modified | Dialog pembuka Nenek (minta api unggun & makan/daging + 2 choice) serta 5 objective `QAlur1_Quest1`. |
+| **Editor Wiring & Inspector** | `Assets/Editor/Quest1WiringTool.cs` | Modified | Update `QAlur1_Quest1`, `QuestDatabase` (4 quest), aktivasi `NPC_Nenek`, nonaktifkan `NenekRoomBlocker`, & tambah status blocker/dialog pada `InspectCamerasAndNenek()`. |
+| **Scene Aktif (Saved)** | `Assets/Alur/Alur 1.unity` | Modified & Saved | Terapkan wiring terbaru via `/setup_alur1_full` dan simpan scene (`isDirty: false`). |
+
+### C. Status Verifikasi Sesi
+- Kompilasi skrip Unity Editor bersih (`Compile errors count: 0`), `Alur 1.unity` tersimpan (`isDirty: false`).
+- Verifikasi live `/inspect_quest1`, `/inspect_cameras_nenek`, dan `/inspect_gudang_campfire`: `blockerActive: false` (`east_+X blocked: false`), `interactEnabled: true`, `triggerColEnabled: true`, `dialogueAsset: "Act1_Alur1_NenekAwal"`, `stageOverrideCount: 1`, `npcCamHits` hanya mengenai `NPC_Nenek`, `introCamHitsToPlayer: []`, `followCamHitsToPlayer: []`, `QuestDatabase.allQuests` memuat 4 quest (`QAlur1_Quest1`, `QAct1Prototype 2`, `QAct1Prototype 3`, `QAct1Prototype 4`), dan `FireDamageTrigger` / `SpawnKapak` Gudang tetap aktif sesuai setup sebelumnya.
+- **Belum dijalankan (Play Mode langsung):** Uji Play Mode menyeluruh untuk mencoba alur baru Nenek awal -> coba ambil kapak di Gudang sebelum & sesudah dialog Nenek -> tebang 2 pohon -> pasang api unggun -> lanjut *Cari Babi* -> *Makan Hari ini* -> dialog ke-2 Nenek (`obj_BicaraNenek2`).
+
+## 169. Perbaikan Cutscene & UI Awal, Lock Settings Saat Cutscene, Framing Kamera Pilihan, Quest Kayu Jelas, Gantungan Kapak & Pedang Gudang, Barrier Hutan 4th Wall + Babi Hutan, Serta Efek Notifikasi GoW Aksara Jawa -> Alfabet (30 November 2026)
+
+### A. Ringkasan Perubahan
+Menindaklanjuti 5 poin perbaikan dari uji coba screenshot & mekanik:
+
+1. **Menghilangkan Seluruh Teks Stray Awal Scene & Mengunci Settings Selama Cutscene:**
+   - Menambahkan pengunci global `Assets/Scripts/Cutscenes/CutsceneLock.cs` (`Begin()`, `End()`, `IsPlaying`, reset otomatis tiap reload).
+   - Memperbarui `Assets/Scripts/Cutscenes/Alur1IntroSequence.cs` (`Awake()`, `HideStrayUiImmediate()`) untuk memanggil `CutsceneLock.Begin()` sejak frame 0 serta menonaktifkan `PressText`, `SubtitlePanel`, dan `TreeMinigame` sampai kontrol gameplay diberikan kembali (`EndCutsceneLock()`).
+   - Memperbarui `Assets/Scripts/Player/Interact/PlayerInteraction.cs` (`Awake()` & awal `Update()`) agar menonaktifkan prompt interaksi secara paksa selama `CutsceneLock.IsPlaying`.
+   - Memperbarui `Assets/Scripts/UI/SettingsMenuController.cs` (`Update()`, `ToggleMenu()`, `OpenMenu()`) untuk memblokir pembukaan menu Settings (`Esc` maupun klik UI) ketika `CutsceneLock.IsPlaying` aktif.
+
+2. **Kejelasan Quest Kayu & Api Unggun (`obj_KumpulKayu` + `obj_BuatCampfire`):**
+   - Memperbarui deskripsi objective pada `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest1.asset` (`obj_KumpulKayu`: `"Lepas kapak [Q], kumpul & taruh kayu ke api unggun"`, `obj_BuatCampfire`: `"Taruh kayu ke hologram & nyalakan api unggun"`).
+   - Memperbarui `Assets/Scripts/Quest/QuestUI.cs` (`UpdateObjectiveText`) sehingga selama objective `obj_KumpulKayu` aktif, HUD menampilkan progres gabungan sekaligus: `Terambil: (x/5) | Terpasang di api unggun: (y/5)`.
+
+3. **Gantungan Kapak Gudang, Pedang Tak Bisa Di-Drop, Barrier 4th Wall Hutan, Cutscene Masuk Hutan, Babi Hutan & Masak Daging:**
+   - Memperbarui `Assets/Scripts/Player/FreeflowCombat/PlayerControl.cs` (`requireSwordToAttack`, `swordInHand = SwordInHand`, `swordInSheath = medievalSword`, `enemyLayer = 1536`) agar Wirabaya belum dapat bertarung sebelum mengambil pedang di Gudang, dan memblokir drop pedang lewat tombol `[Q]` di `Assets/Scripts/Player/Interact/PlayerItemController.cs`.
+   - Membuat `Assets/Scripts/Quest/Alur1/GudangAxeHanger.cs` (`GantunganKapak` di `[-435.95, 35.164, 24.057]`) dan `Assets/Scripts/Quest/Alur1/GudangSwordPickup.cs` (`PedangWirabaya` di `[-435.0, 34.114, 23.937]` menggunakan `Assets/8-13-2026/medievalSword.prefab`). Begitu pedang diambil, `LockAsPermanentDisplay()` mengunci kapak di dinding gudang sebagai pajangan permanen dan menonaktifkan pengambilan kapak lagi.
+   - Membuat quest penghubung `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest2.asset` (*Persiapan Berburu*: `obj_GantungKapak` -> `obj_AmbilPedang` -> `obj_CariBabi`) dan memperbarui `QuestDatabase.allQuests` menjadi 4 tahap lengkap (`QAlur1_Quest1 -> QAlur1_Quest2 -> QAct1Prototype 3 -> QAct1Prototype 4`).
+   - Membuat `Assets/Scripts/Cutscenes/ForestEntryCutscene.cs` pada `4TH WALL ------------/ForestEntryGate`: mempertahankan collider solid `4TH WALL` (`Cube` di `Z ~ -8.74`) selama `hasSwordEquipped == false`, membukanya begitu pedang diambil, lalu memutar cutscene melangkah masuk ke hutan (`ForestIntroCamera`), menampilkan banner GoW wilayah hutan, dan menyelesaikan `obj_CariBabi`.
+   - Menambahkan 3 instans `Assets/Prefabs/EnemyBoar.prefab` (`EnemyBoar_Forest_1..3` di `Z -36..-38`, drop `RawMeatDropPrototype.prefab` -> `obj_KalahkanBabi` & `obj_AmbilBabi`), mem-bake `NavMeshSurface`, dan memperbarui `Assets/Scripts/Player/Interact/CampfireAction.cs` + `CookMeatTrigger` di `CampfireBuilder/FinalMesh` agar memasak `dagingmentah` menyelesaikan `obj_NyalakanApi` tanpa langsung berganti scene sehingga lanjut ke dialog Nenek ke-2 (`obj_BicaraNenek2`).
+
+4. **Perbaikan Kamera & UI Pilihan Dialog (`MainChoiceCam` / `FrontChoiceCam` / `DialogueManager`):**
+   - Menonaktifkan komponen `CinemachineCollider` pada `MainChoiceCam` dan `FrontChoiceCam` (hanya `DialogueCam` yang memakainya) agar `ChoiceWallDetector` berpindah kamera bersih tanpa memaksa zoom yang memotong pilihan di kamar Nenek.
+   - Melebarkan FOV `MainChoiceCam` dan `FrontChoiceCam` (`60 -> 72`), mendekatkan offset target & canvas pilihan (`±2.15, -0.75`), serta membatasi lebar tombol pilihan dengan word-wrap di `Assets/Scripts/Dialogue/DialogueManager.cs` (`ShowChoices`).
+
+5. **Efek Notifikasi God of War (Aksara Jawa -> Alfabet Scramble Compile) & Font Aksara Jawa:**
+   - Menyalin font Windows `C:\Windows\Fonts\javatext.ttf` ke `Assets/Fonts/javatext.ttf` dan men-generate `Assets/Fonts/JavaneseText SDF.asset` (Unicode Aksara Jawa `U+A980-U+A9DF` + ASCII) lewat `Assets/Editor/Alur1ExtendedWiring.cs`, lalu mendaftarkannya ke fallback TMP global dan font utama.
+   - Memperbarui `Assets/Scripts/UI/ChapterBannerUI.cs` (untuk `CHAPTER 1: PERAPIAN DI TEPI HUTAN`) dan `Assets/Scripts/UI/RegionDiscoveryUI.cs` (`Phase_Decode` rolling acak huruf `scramblePool` Aksara Jawa sebelum mengunci setiap karakter Latin + partikel & tick SFX) serta memasang `RegionDiscoveryUI` pada `PlayerManager/Canvas` (`WILAYAH: DITEMUKAN — ALAS WANAGIRI`).
+
+### B. Tabel Rekapitulasi Berkas yang Dimodifikasi / Ditambahkan (30 November 2026)
+
+| Kategori Berkas | Lokasi File | Status | Deskripsi Pekerjaan |
+| :--- | :--- | :---: | :--- |
+| **Cutscene & Barrier** | `Assets/Scripts/Cutscenes/CutsceneLock.cs`, `Alur1IntroSequence.cs`, `ForestEntryCutscene.cs` | Created / Modified | Global cutscene lock, sembunyi UI awal frame 0, barrier `4TH WALL`, & cutscene masuk hutan. |
+| **Input & UI Lock** | `Assets/Scripts/Player/Interact/PlayerInteraction.cs`, `Assets/Scripts/UI/SettingsMenuController.cs`, `Assets/Scripts/Quest/QuestUI.cs`, `Assets/Scripts/Dialogue/DialogueManager.cs` | Modified | Blokir prompt/Settings saat cutscene, tampilan gabung kumpul+taruh kayu, & word-wrap tombol choice. |
+| **Gudang & Combat** | `Assets/Scripts/Quest/Alur1/GudangAxeHanger.cs`, `GudangSwordPickup.cs`, `PlayerControl.cs`, `PlayerItemController.cs`, `CampfireAction.cs` | Created / Modified | Gantungan kapak (terkunci jadi pajangan), pickup pedang (tak bisa drop & syarat lawan babi), & masak daging `obj_NyalakanApi`. |
+| **Font & GoW Banner** | `Assets/Fonts/javatext.ttf`, `Assets/Fonts/JavaneseText SDF.asset`, `Assets/Scripts/UI/ChapterBannerUI.cs`, `Assets/Scripts/UI/RegionDiscoveryUI.cs` | Created / Modified | TMP SDF font Aksara Jawa + animasi scramble/compile GoW pada banner Chapter & Region Discovery. |
+| **Quest & Editor Tool** | `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest1.asset`, `QAlur1_Quest2.asset`, `Assets/Editor/Quest1WiringTool.cs`, `Assets/Editor/Alur1ExtendedWiring.cs` | Created / Modified | Setup otomatis Quest 1-4, font SDF, pilihan kamera FOV 72, Gudang rack, 4th wall, 3 EnemyBoar, CookMeatTrigger, & bake NavMesh. |
+| **Scene Aktif (Saved)** | `Assets/Alur/Alur 1.unity` | Modified & Saved | Seluruh perubahan wiring & bake NavMesh tersimpan (`isDirty: false`). |
+
+### C. Status Verifikasi Sesi
+- Kompilasi skrip di Unity bersih (`Compile errors count: 0`) dan `Assets/Alur/Alur 1.unity` tersimpan (`isDirty: false`).
+- Verifikasi live endpoint `/inspect_cameras_nenek`, `/inspect_quest1`, dan `/inspect_gudang_campfire` mengonfirmasi: `javaSdfOk: true`, `regionUiOk: true`, `choiceCamInfo: "mainFov:72,frontFov:72,mainCol:false,frontCol:false"`, `hangerOk: true` (`PapanGantungan` di `[-435.95, 35.164, 24.057]`), `swordPickupOk: true` (`StandPedang` di `[-435, 34.114, 23.937]`), `forestGateOk: true`, `cookOk: true`, `navMeshOk: true`, `straySubActive: false`, `strayPressActive: false`, `strayTreeMiniActive: false`, dan `QuestDatabase.allQuests` berisi 4 quest berurutan (`QAlur1_Quest1`, `QAlur1_Quest2`, `QAct1Prototype 3`, `QAct1Prototype 4`).
+- **Belum dijalankan (Play Mode langsung):** Uji Play Mode langsung di Unity Editor untuk memverifikasi transisi intro bebas teks/Settings, framing semua opsi dialog Nenek di layar, mekanik gantung kapak -> ambil pedang -> barrier 4th Wall terbuka -> cutscene hutan + efek compile Aksara Jawa -> kalahkan 3 babi -> masak daging -> dialog Nenek ke-2.
+
+---
+
+## 170. Update Wiring Lanjutan Alur 1: Perbaikan Pedang & Sarung Kiri, Procedural Finger Grip IK, Font Cinzel & Caudex, Parry Indicator, Tiang Pembakaran Daging, Optimalisasi Hutan, Balancing Combat, Template Quest Tabib/Boss, & Audit BGM/SFX
+
+### A. Ringkasan Permintaan & Perbaikan
+Sesi ini menyelesaikan seluruh 12 poin permintaan penyempurnaan pada scene `Assets/Alur/Alur 1.unity` (backup `Assets/_Recovery/0 (38).unity` tetap utuh):
+1. **Perbaikan Pedang (`SwordInHand`), Sarung Pinggang Kiri, & UI Prompt Nyangkut**:
+   - Mengganti visual dummy balok biru pada `mixamorig:RightHand/SwordInHand` dengan model nyata `Assets/8-13-2026/medievalSword.prefab` (`MedievalSword_HandMesh`), diorientasikan di tengah genggaman telapak tangan kanan.
+   - Memindahkan sarung pedang (`swordInSheath` / `mixamorig:Hips/medievalSword`) ke sisi **pinggang KIRI** karakter (`LEFT(-0.16)`) seperti pendekar dengan sudut miring siap tarik.
+   - Memperbaiki bug tulisan `"Tekan F untuk Ambil Pedang"` yang tidak hilang setelah interaksi (`Collider.enabled = false` memutus `OnTriggerExit`): menambahkan `PlayerInteraction.ClearInteractTarget(InteractObject)` & `IsTriggerInteractableValid()`, dipanggil dari `GudangSwordPickup` dan `GudangAxeHanger`.
+2. **Procedural Finger Grip IK (`RuntimeFingerGripIK.cs`)**:
+   - Membuat `Assets/Scripts/Player/WeaponIK/RuntimeFingerGripIK.cs` dan memasangnya pada `PlayerArmature`. Komponen ini mengevaluasi Oriented Bounding Box (`Collider` / `MeshFilter` / `Renderer`) objek apa pun yang sedang dipegang pada tangan kanan dan menekuk 15 sendi jari (`Thumb`, `Index`, `Middle`, `Ring`, `Pinky` segmen 1-3) di `LateUpdate` mengikuti dimensi benda.
+3. **Font UI Terpadu (`Cinzel-Bold` & `Caudex-Regular`) & Ukuran Teks Lebih Ringkas**:
+   - Membuat asset TMP Font `Assets/Fonts/Cinzel-Bold SDF.asset` (judul/elemen penting) dan `Assets/Fonts/Caudex-Regular SDF.asset` (teks penjelasan, prompt interaksi, tombol pilihan & UI pengaturan), sambil menjaga `Assets/Fonts/JavaneseText SDF.asset` khusus untuk animasi scramble Aksara Jawa ala God of War.
+   - Menerapkan font baru dan memperkecil ukuran teks UI pada scene `Alur 1` (`Cinzel=15`, `Caudex=34`, tombol prefab `MainButton`/`RightButton` `Caudex 18pt`), serta menambahkan migrasi default BGM pada `Assets/Scripts/UI/SettingsMenuController.cs` (`Setting_BgmLowered_v3` = `0.35f`).
+4. **Parry Indicator Baru (`INDICATOR UI@2x.png`)**:
+   - Mengatur importer `Assets/8-12-2026/INDICATOR UI@2x.png` (`maxTextureSize=4096`, `SpriteImportMode.Multiple`) dan men-slice via `UnityEditor.U2D.Sprites.ISpriteEditorDataProvider` menjadi `Parry_Exclamation` (`691, 992, 214, 849`) dan `Parry_Wings` (`1605, 690, 1630, 832`).
+   - Memasangnya ke `PlayerArmature/ParryIndicator` (`ParryWings` + `ParryExclamation` ber-billboard) dan menghubungkannya ke `PlayerParry.spiderSenseIndicator`.
+5. **Tiang Pembakaran Daging (`TiangPembakaran`) di Api Unggun**:
+   - Memperbarui `Assets/Scripts/Player/Interact/CampfireAction.cs` dan menambahkan struktur `TiangPembakaran` berisi `DagingMentahDummy`, `DagingMatangDummy`, serta efek asap `RoastSmoke` tepat di atas nyala api `CampfireBuilder/FinalMesh` (`[-441.24, 34.17, 8.13]`).
+6. **Optimalisasi Collider Rumah & Kunci Balik Hutan Tanpa Daging (`ForestEntryCutscene.cs`)**:
+   - Setelah Wirabaya memasuki hutan via `ForestEntryCutscene`, 2 root area rumah (`whereIsNenekHome` & `Gudang`) beserta collider-nya dinonaktifkan untuk meringankan beban scene (`homeOptRoots=2`).
+   - `4TH WALL` (`solidBarrierCollider`) tetap terkunci selama Wirabaya belum membawa daging mentah atau menyelesaikan proses memasak (`IsCarryingMeatOrCookDone()`), lalu terbuka dan mengaktifkan kembali area rumah saat kembali membawa daging.
+7. **Balancing Damage Combat & Enemy Stagger**:
+   - Memperbarui `Assets/Scripts/Enemy/EnemyWeapon.cs` (`damage = 6f`, `hitCooldown = 0.85f`, pengecekan `isDead`/`isParried`/takedown) dan `Assets/Scripts/Enemy/EnemyAI.cs` (`TriggerStagger()` menonaktifkan `weaponCollider` seketika saat di-parry).
+   - Menyesuaikan 3 `EnemyBoar` di hutan selatan (`HP = 35`, `damage = 6/0.85s`, `Player damage = 12/18`).
+8. **Preservasi Edit Manual Gudang & Persiapan Template Quest Tabib / Boss**:
+   - Mempertahankan posisi & penyesuaian manual user pada `Gudang/GantunganKapak` (`[-437.71, 35.16, 24.32]`) dan `Gudang/PedangWirabaya` (`[-435.00, 34.46, 23.94]`).
+   - Menyiapkan template Quest ScriptableObject lanjutan: `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest5_Tabib.asset` dan `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest6_Boss.asset` untuk sesi Tabib -> Bunga Penawar -> transisi scene Boss Fight.
+9. **Pengecilan Volume BGM & Audit Audio**:
+   - Menurunkan `AudioManager.bgmMasterVolume = 0.22f`, menurunkan 210 looping ambient/BGM `AudioSource` di scene ke `0.22f`, dan mengamankan `SettingsMenuController` agar tidak menimpa default volume BGM kembali ke `1.0f` saat `Start()`.
+
+### B. Daftar File Baru & Diubah
+| Komponen | Lokasi File | Perubahan | Status |
+| :--- | :--- | :--- | :--- |
+| **Runtime Finger IK** | `Assets/Scripts/Player/WeaponIK/RuntimeFingerGripIK.cs` | Skrip baru IK prosedural 15 sendi jari tangan kanan berbasis bounds OBB benda | Compiled (`0` error) |
+| **Interaksi Prompt** | `Assets/Scripts/Player/Interact/PlayerInteraction.cs` | Tambah `ClearInteractTarget` & validasi trigger collider aktif | Compiled (`0` error) |
+| **Combat Musuh** | `Assets/Scripts/Enemy/EnemyWeapon.cs`, `EnemyAI.cs` | Damage `6f`, `hitCooldown = 0.85f`, nonaktif hitbox saat dead/stagger | Compiled (`0` error) |
+| **Hutan & Pembakaran** | `Assets/Scripts/Cutscenes/ForestEntryCutscene.cs`, `Assets/Scripts/Player/Interact/CampfireAction.cs` | Optimalisasi `houseRootsToOptimize`, kunci daging untuk balik, animasi panggang tiang | Compiled (`0` error) |
+| **Audio Settings Default** | `Assets/Scripts/UI/SettingsMenuController.cs` | Default `KEY_BGM_VOL` diturunkan ke `0.35f` (`Setting_BgmLowered_v3`) | Compiled (`0` error) |
+| **Font & Quest SO** | `Assets/Fonts/Cinzel-Bold SDF.asset`, `Caudex-Regular SDF.asset`, `QAlur1_Quest5_Tabib.asset`, `QAlur1_Quest6_Boss.asset` | Asset TMP SDF baru & template Quest Tabib / Boss | Created & Wired |
+| **Editor Automation** | `Assets/Editor/Alur1ExtendedWiring.cs`, `Quest1WiringTool.cs` | Slicing `ISpriteEditorDataProvider`, wiring seluruh poin 1-11 + `/inspect_cameras_nenek` | Compiled (`0` error) |
+| **Scene Aktif** | `Assets/Alur/Alur 1.unity` | Dieksekusi `/setup_alur1_full` dan disimpan (`isDirty: false`) | Saved |
+
+### C. Status Verifikasi Sesi
+- Kompilasi Unity bersih (`Compile errors count: 0`, `*** Tundra build success`).
+- Verifikasi endpoint `/inspect_cameras_nenek` dan `/inspect_quest1` pasca `/setup_alur1_full` menunjukkan: `javaSdfOk: true`, `cinzelOk: true`, `regionUiOk: true`, `swordHandName: "SwordInHand"`, `sheathSide: "LEFT(-0.16)"`, `fingerGripIkOk: true`, `parryIndicatorOk: true`, `bgmMasterVol: 0.22`, `boarDamage: 6`, `hangerOk: true`, `swordPickupOk: true`, `roastStandOk: true`, `forestGateOk: true`, `homeOptRoots: 2`, `cookOk: true`, `navMeshOk: true`, `isDirty: false`.
+- **Belum dijalankan (Play Mode):** Pengujian interaktif Play Mode (animasi pose jari `RuntimeFingerGripIK` pada kapak/pedang/kayu, hilangnya prompt pedang setelah `F`, efek parry `ParryIndicator` & stagger babi hutan, visual `DagingMentahDummy`->`DagingMatangDummy` di `TiangPembakaran`, serta perilaku lock rumah hingga bawa daging).
+
+ 

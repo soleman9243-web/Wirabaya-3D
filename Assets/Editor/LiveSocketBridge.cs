@@ -210,6 +210,42 @@ public static class LiveSocketBridge
             {
                 jsonResponse = Wirabaya.EditorTools.UIFrostedGlassSetup.ApplySetup();
             }
+            else if (req.Path == "/inspect_trees")
+            {
+                jsonResponse = HandleInspectTrees();
+            }
+            else if (req.Path == "/setup_spawn_wood")
+            {
+                jsonResponse = Wirabaya.EditorTools.SpawnWoodDropSetup.ApplySetup();
+            }
+            else if (req.Path == "/setup_hand_wood")
+            {
+                jsonResponse = Wirabaya.EditorTools.SpawnWoodDropSetup.ApplyHandWoodSetup();
+            }
+            else if (req.Path == "/inspect_quest1")
+            {
+                jsonResponse = Wirabaya.EditorTools.Quest1WiringTool.InspectQuest1();
+            }
+            else if (req.Path == "/setup_quest1")
+            {
+                jsonResponse = Wirabaya.EditorTools.Quest1WiringTool.ApplyQuest1Setup();
+            }
+            else if (req.Path == "/inspect_door_house")
+            {
+                jsonResponse = Wirabaya.EditorTools.Quest1WiringTool.InspectDoorAndHouse();
+            }
+            else if (req.Path == "/setup_alur1_full")
+            {
+                jsonResponse = Wirabaya.EditorTools.Quest1WiringTool.ApplyAlur1FullSetup();
+            }
+            else if (req.Path == "/inspect_cameras_nenek")
+            {
+                jsonResponse = Wirabaya.EditorTools.Quest1WiringTool.InspectCamerasAndNenek();
+            }
+            else if (req.Path == "/inspect_gudang_campfire")
+            {
+                jsonResponse = Wirabaya.EditorTools.Quest1WiringTool.InspectGudangAndCampfire();
+            }
             else if (req.Path == "/execute")
             {
                 jsonResponse = HandleGenericExecute(req.Body);
@@ -856,6 +892,129 @@ public static class LiveSocketBridge
     {
         if (tr.parent == null) return tr.name;
         return GetHierarchyPath(tr.parent) + "/" + tr.name;
+    }
+
+    private static string HandleInspectTrees()
+    {
+        var scene = SceneManager.GetActiveScene();
+        var sb = new StringBuilder();
+        sb.Append("{");
+        sb.Append($"\"scene\":\"{EscapeJson(scene.name)}\",\"isDirty\":{scene.isDirty.ToString().ToLower()},\"isPlaying\":{EditorApplication.isPlaying.ToString().ToLower()},");
+
+        var sel = Selection.activeGameObject;
+        sb.Append($"\"selection\":{(sel != null ? $"\"{EscapeJson(GetHierarchyPath(sel.transform))}\"" : "null")},");
+
+        var minigame = UnityEngine.Object.FindAnyObjectByType<TreeCuttingMinigame>(FindObjectsInactive.Include);
+        if (minigame != null)
+        {
+            SerializedObject mSo = new SerializedObject(minigame);
+            int maxHits = mSo.FindProperty("maxHits")?.intValue ?? -1;
+            var uiObj = mSo.FindProperty("minigameUI")?.objectReferenceValue as GameObject;
+            sb.Append($"\"minigame\":{{\"name\":\"{EscapeJson(minigame.gameObject.name)}\",\"maxHits\":{maxHits},\"ui\":\"{(uiObj != null ? EscapeJson(uiObj.name) : "null")}\"}},");
+        }
+        else
+        {
+            sb.Append("\"minigame\":null,");
+        }
+
+        var pic = UnityEngine.Object.FindAnyObjectByType<PlayerItemController>(FindObjectsInactive.Include);
+        if (pic != null)
+        {
+            var handChildren = new List<string>();
+            if (pic.rightHandItemContainer != null)
+            {
+                foreach (Transform c in pic.rightHandItemContainer)
+                {
+                    var mf = c.GetComponent<MeshFilter>();
+                    string meshName = (mf != null && mf.sharedMesh != null) ? mf.sharedMesh.name : "none";
+                    handChildren.Add($"\"{EscapeJson(c.name)}(active:{c.gameObject.activeSelf},mesh:{EscapeJson(meshName)})\"");
+                }
+            }
+            sb.Append($"\"playerItemController\":{{\"name\":\"{EscapeJson(pic.gameObject.name)}\",\"handContainer\":\"{(pic.rightHandItemContainer != null ? EscapeJson(pic.rightHandItemContainer.name) : "null")}\",\"handChildren\":[{string.Join(",", handChildren)}]}},");
+        }
+        else
+        {
+            sb.Append("\"playerItemController\":null,");
+        }
+
+        var trees = UnityEngine.Object.FindObjectsByType<CuttableTree>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        sb.Append("\"trees\":[");
+        for (int i = 0; i < trees.Length; i++)
+        {
+            var t = trees[i];
+            if (i > 0) sb.Append(",");
+            var stages = new List<string>();
+            if (t.treeStages != null)
+            {
+                foreach (var st in t.treeStages)
+                    stages.Add(st != null ? $"\"{EscapeJson(st.name)}(active:{st.activeSelf})\"" : "\"null\"");
+            }
+            var children = new List<string>();
+            foreach (Transform ch in t.transform)
+            {
+                var comps = new List<string>();
+                foreach (var cp in ch.GetComponents<Component>())
+                    if (cp != null) comps.Add(cp.GetType().Name);
+                var mf = ch.GetComponent<MeshFilter>();
+                string meshName = (mf != null && mf.sharedMesh != null) ? mf.sharedMesh.name : "";
+                string meshBounds = (mf != null && mf.sharedMesh != null)
+                    ? $"center:[{mf.sharedMesh.bounds.center.x:F3},{mf.sharedMesh.bounds.center.y:F3},{mf.sharedMesh.bounds.center.z:F3}],size:[{mf.sharedMesh.bounds.size.x:F3},{mf.sharedMesh.bounds.size.y:F3},{mf.sharedMesh.bounds.size.z:F3}]"
+                    : "";
+                var mr = ch.GetComponent<MeshRenderer>();
+                var matNames = new List<string>();
+                if (mr != null && mr.sharedMaterials != null)
+                {
+                    foreach (var m in mr.sharedMaterials)
+                        matNames.Add(m != null ? m.name : "null");
+                }
+                var col = ch.GetComponent<Collider>();
+                string boundsStr = col != null ? $"{col.bounds.size.x:F2},{col.bounds.size.y:F2},{col.bounds.size.z:F2}" : "";
+                string boxInfo = "";
+                if (col is BoxCollider bc)
+                {
+                    boxInfo = $"center:[{bc.center.x:F3},{bc.center.y:F3},{bc.center.z:F3}],size:[{bc.size.x:F3},{bc.size.y:F3},{bc.size.z:F3}],trig:{bc.isTrigger}";
+                }
+                children.Add($"{{\"name\":\"{EscapeJson(ch.name)}\",\"active\":{ch.gameObject.activeSelf.ToString().ToLower()},\"layer\":\"{LayerMask.LayerToName(ch.gameObject.layer)}\",\"wpos\":[{ch.position.x:F3},{ch.position.y:F3},{ch.position.z:F3}],\"pos\":[{ch.localPosition.x:F3},{ch.localPosition.y:F3},{ch.localPosition.z:F3}],\"rot\":[{ch.localEulerAngles.x:F2},{ch.localEulerAngles.y:F2},{ch.localEulerAngles.z:F2}],\"scale\":[{ch.localScale.x:F3},{ch.localScale.y:F3},{ch.localScale.z:F3}],\"lossyScale\":[{ch.lossyScale.x:F3},{ch.lossyScale.y:F3},{ch.lossyScale.z:F3}],\"mesh\":\"{EscapeJson(meshName)}\",\"meshBounds\":\"{EscapeJson(meshBounds)}\",\"mats\":[{string.Join(",", matNames.ConvertAll(x => $"\"{EscapeJson(x)}\""))}],\"colSize\":\"{boundsStr}\",\"box\":\"{EscapeJson(boxInfo)}\",\"comps\":[{string.Join(",", comps.ConvertAll(x => $"\"{EscapeJson(x)}\""))}]}}");
+            }
+
+            string dropName = t.dropPrefab != null ? $"{t.dropPrefab.name}(asset:{AssetDatabase.Contains(t.dropPrefab)},path:{AssetDatabase.GetAssetPath(t.dropPrefab)})" : "null";
+            var io = t.GetComponent<InteractObject>();
+            string ioText = io != null ? io.interactionText : "";
+
+            sb.Append("{");
+            sb.Append($"\"path\":\"{EscapeJson(GetHierarchyPath(t.transform))}\",");
+            sb.Append($"\"activeInHierarchy\":{t.gameObject.activeInHierarchy.ToString().ToLower()},");
+            sb.Append($"\"activeSelf\":{t.gameObject.activeSelf.ToString().ToLower()},");
+            sb.Append($"\"layer\":\"{LayerMask.LayerToName(t.gameObject.layer)}\",");
+            sb.Append($"\"pos\":[{t.transform.position.x:F2},{t.transform.position.y:F2},{t.transform.position.z:F2}],");
+            sb.Append($"\"scale\":[{t.transform.localScale.x:F2},{t.transform.localScale.y:F2},{t.transform.localScale.z:F2}],");
+            sb.Append($"\"stages\":[{string.Join(",", stages)}],");
+            sb.Append($"\"choppingPoint\":\"{(t.choppingPoint != null ? EscapeJson(t.choppingPoint.name) : "null")}\",");
+            sb.Append($"\"dropPrefab\":\"{EscapeJson(dropName)}\",");
+            sb.Append($"\"dropAmount\":{t.dropAmount},");
+            sb.Append($"\"dropSpawnPoint\":\"{(t.dropSpawnPoint != null ? EscapeJson(t.dropSpawnPoint.name) : "null")}\",");
+            sb.Append($"\"fallingTrunk\":\"{(t.fallingTrunk != null ? EscapeJson(t.fallingTrunk.name) : "null")}\",");
+            sb.Append($"\"cutStump\":\"{(t.cutStump != null ? EscapeJson(t.cutStump.name) : "null")}\",");
+            sb.Append($"\"dissolveMat\":\"{(t.dissolveMaterial != null ? EscapeJson(t.dissolveMaterial.name) : "null")}\",");
+            sb.Append($"\"hitParticle\":\"{(t.hitParticle != null ? EscapeJson(t.hitParticle.name) : "null")}\",");
+            sb.Append($"\"interactText\":\"{EscapeJson(ioText)}\",");
+            sb.Append($"\"children\":[{string.Join(",", children)}]");
+            sb.Append("}");
+        }
+        sb.Append("],");
+
+        var drops = UnityEngine.Object.FindObjectsByType<DroppedItem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        sb.Append("\"droppedItemsInScene\":[");
+        for (int i = 0; i < drops.Length; i++)
+        {
+            if (i > 0) sb.Append(",");
+            var d = drops[i];
+            sb.Append($"{{\"path\":\"{EscapeJson(GetHierarchyPath(d.transform))}\",\"itemData\":\"{(d.itemData != null ? EscapeJson(d.itemData.name) : "null")}\",\"amount\":{d.amount},\"visuals\":\"{(d.visualsContainer != null ? EscapeJson(d.visualsContainer.name) : "null")}\",\"groundMask\":{d.groundLayer.value},\"layer\":\"{LayerMask.LayerToName(d.gameObject.layer)}\"}}");
+        }
+        sb.Append("]");
+
+        sb.Append("}");
+        return sb.ToString();
     }
 
     private static void SendDirectResponse(HttpListenerContext context, string responseString, int statusCode)

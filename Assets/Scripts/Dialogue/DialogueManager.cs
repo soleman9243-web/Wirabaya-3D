@@ -396,7 +396,22 @@ public class DialogueManager : MonoBehaviour
                     TextMeshProUGUI textComp = btnObj.GetComponentInChildren<TextMeshProUGUI>();
                     if (textComp != null)
                     {
+                        textComp.textWrappingMode = TextWrappingModes.Normal;
                         textComp.text = choice.choiceText;
+
+                        Vector2 pref = textComp.GetPreferredValues(choice.choiceText);
+                        if (pref.x > 250f)
+                        {
+                            var le = btnObj.GetComponent<UnityEngine.UI.LayoutElement>();
+                            if (le == null) le = btnObj.AddComponent<UnityEngine.UI.LayoutElement>();
+                            le.preferredWidth = 275f;
+                            var csf = btnObj.GetComponent<UnityEngine.UI.ContentSizeFitter>();
+                            if (csf != null)
+                            {
+                                csf.horizontalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
+                                csf.verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
+                            }
+                        }
                     }
                     
                     Button btn = btnObj.GetComponent<Button>();

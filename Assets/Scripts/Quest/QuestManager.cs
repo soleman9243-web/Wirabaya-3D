@@ -123,6 +123,66 @@ public class QuestManager : MonoBehaviour
         return allCompletedObjectives.Contains(objectiveId);
     }
 
+    public int GetObjectiveProgress(string objectiveId)
+    {
+        if (string.IsNullOrEmpty(objectiveId)) return 0;
+        if (currentQuest != null && currentQuest.objectives != null)
+        {
+            foreach (var obj in currentQuest.objectives)
+            {
+                if (obj.objectiveId == objectiveId)
+                {
+                    return obj.currentAmount;
+                }
+            }
+        }
+        return allCompletedObjectives.Contains(objectiveId) ? 1 : 0;
+    }
+
+    public bool HasObjectiveProgress(string objectiveId, int minAmount = 1)
+    {
+        if (HasCompletedObjective(objectiveId)) return true;
+        if (minAmount <= 0) return false;
+        return GetObjectiveProgress(objectiveId) >= minAmount;
+    }
+
+    /// <summary>
+    /// Menambah progres objektif di quest aktif walaupun objektif sebelumnya (misal kumpul kayu penuh)
+    /// belum selesai, selama syarat pembuka (misal minimal 1 pohon sudah ditebang) telah tercapai.
+    /// </summary>
+    public void AddUnlockedObjectiveProgress(string objectiveId, int amount, string unlockObjectiveId, int unlockMinProgress = 1)
+    {
+        if (currentQuest == null || string.IsNullOrEmpty(objectiveId)) return;
+        if (!string.IsNullOrEmpty(unlockObjectiveId) && !HasObjectiveProgress(unlockObjectiveId, unlockMinProgress))
+        {
+            return;
+        }
+
+        foreach (var obj in currentQuest.objectives)
+        {
+            if (obj.objectiveId == objectiveId && !obj.isCompleted)
+            {
+                obj.currentAmount += amount;
+                if (obj.currentAmount >= obj.targetAmount)
+                {
+                    obj.currentAmount = obj.targetAmount;
+                    obj.isCompleted = true;
+                    if (!allCompletedObjectives.Contains(obj.objectiveId))
+                    {
+                        allCompletedObjectives.Add(obj.objectiveId);
+                    }
+                }
+
+                CheckQuest();
+                if (currentQuest != null)
+                {
+                    onQuestUpdated?.Invoke(currentQuest.data);
+                }
+                return;
+            }
+        }
+    }
+
     private void CheckQuest()
     {
         foreach (var obj in currentQuest.objectives)

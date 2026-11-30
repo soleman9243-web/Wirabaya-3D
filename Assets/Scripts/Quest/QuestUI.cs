@@ -24,11 +24,34 @@ public class QuestUI : MonoBehaviour
         }
     }
 
+    private void SetUiActive(bool active)
+    {
+        if (GetComponent<QuestManager>() == null)
+        {
+            gameObject.SetActive(active);
+            return;
+        }
+        if (titleText != null) titleText.gameObject.SetActive(active);
+        if (objectiveText != null) objectiveText.gameObject.SetActive(active);
+    }
+
+    private void Awake()
+    {
+        if (QuestManager.Instance == null || QuestManager.Instance.currentQuest == null)
+        {
+            if (titleText != null) titleText.text = "";
+            if (objectiveText != null) objectiveText.text = "";
+            SetUiActive(false);
+        }
+    }
+
     private void Start()
     {
-        if (QuestManager.Instance != null && QuestManager.Instance.currentQuest == null)
+        if (QuestManager.Instance == null || QuestManager.Instance.currentQuest == null)
         {
-            gameObject.SetActive(false);
+            if (titleText != null) titleText.text = "";
+            if (objectiveText != null) objectiveText.text = "";
+            SetUiActive(false);
         }
     }
 
@@ -37,11 +60,12 @@ public class QuestUI : MonoBehaviour
         // Pengecekan penting untuk menghindari NullReferenceException
         if (QuestManager.Instance.currentQuest == null) 
         {
-            gameObject.SetActive(false);
+            SetUiActive(false);
             return;
         }
         
-        gameObject.SetActive(true);
+        if (!gameObject.activeSelf) gameObject.SetActive(true);
+        SetUiActive(true);
 
         InitIfNecessary();
 
@@ -98,6 +122,17 @@ public class QuestUI : MonoBehaviour
         var obj = objectives[index];
         string status = obj.isCompleted ? "[V]" : "[ ]";
         string displayDesc = string.IsNullOrEmpty(obj.description) ? obj.objectiveId : obj.description;
+
+        if (obj.objectiveId == "obj_KumpulKayu" && !obj.isCompleted)
+        {
+            var placeObj = objectives.Find(o => o.objectiveId == "obj_BuatCampfire");
+            if (placeObj != null)
+            {
+                objectiveText.text = $"{status} {displayDesc}\nTerambil: ({obj.currentAmount}/{obj.targetAmount}) | Terpasang di api unggun: ({placeObj.currentAmount}/{placeObj.targetAmount})";
+                return;
+            }
+        }
+
         objectiveText.text = $"{status} {displayDesc} ({obj.currentAmount}/{obj.targetAmount})";
     }
 
@@ -178,6 +213,6 @@ public class QuestUI : MonoBehaviour
         }
 
         ResetAnimationState();
-        gameObject.SetActive(false);
+        SetUiActive(false);
     }
 }

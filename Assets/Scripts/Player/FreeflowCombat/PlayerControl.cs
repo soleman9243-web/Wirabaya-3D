@@ -48,10 +48,13 @@ public class PlayerControl : MonoBehaviour
     [Header("Sword Mechanics")]
     public bool hasSwordEquipped = false;
     public bool isSwordSheathed = true;
+    [Tooltip("Jika true, serangan kombat terkunci sampai player mengambil pedang terlebih dahulu.")]
+    public bool requireSwordToAttack = false;
     private bool isSheathingAnim = false;
 
     [SerializeField] private GameObject swordInHand;
     [SerializeField] private GameObject swordInSheath;
+    public GameObject SwordInHand => swordInHand;
 
     [Header("Attack Trail")]
     [Tooltip("TrailRenderer yang ada di sword/weapon GameObject")]
@@ -159,11 +162,68 @@ public class PlayerControl : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// True saat senjata aktif yang terpasang adalah kapak.
+    /// </summary>
+    public bool IsAxeWeaponEquipped()
+    {
+        return hasSwordEquipped && swordInHand != null
+            && (swordInHand.name.IndexOf("kapak", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || swordInHand.name.IndexOf("axe", System.StringComparison.OrdinalIgnoreCase) >= 0);
+    }
+
     public void UnlockWeapon()
     {
+        UnlockWeapon(false);
+    }
+
+    /// <summary>
+    /// Membuka akses senjata dan secara opsional langsung menggenggamnya di tangan.
+    /// </summary>
+    public void UnlockWeapon(bool autoDraw)
+    {
         hasSwordEquipped = true;
+        isSheathingAnim = false;
+        if (sheathFailsafeRoutine != null) StopCoroutine(sheathFailsafeRoutine);
+
+        if (autoDraw)
+        {
+            isSwordSheathed = false;
+            EquipSwordVisual();
+            if (anim != null) anim.SetBool("isArmed", true);
+        }
+        else
+        {
+            isSwordSheathed = true;
+            SheathSwordVisual();
+            if (anim != null) anim.SetBool("isArmed", false);
+        }
+    }
+
+    /// <summary>
+    /// Menyimpan senjata seketika tanpa menunggu animasi sheath selesai.
+    /// </summary>
+    public void ForceSheathImmediate()
+    {
+        if (!hasSwordEquipped) return;
+        isSheathingAnim = false;
+        if (sheathFailsafeRoutine != null) StopCoroutine(sheathFailsafeRoutine);
         isSwordSheathed = true;
         SheathSwordVisual();
+        if (anim != null) anim.SetBool("isArmed", false);
+    }
+
+    /// <summary>
+    /// Mengeluarkan senjata ke tangan seketika untuk aksi alat seperti menebang pohon.
+    /// </summary>
+    public void ForceDrawImmediate()
+    {
+        if (!hasSwordEquipped) return;
+        isSheathingAnim = false;
+        if (sheathFailsafeRoutine != null) StopCoroutine(sheathFailsafeRoutine);
+        isSwordSheathed = false;
+        EquipSwordVisual();
+        if (anim != null) anim.SetBool("isArmed", true);
     }
 
     private float attackFailsafeTimer = 0f;
@@ -392,8 +452,15 @@ public class PlayerControl : MonoBehaviour
         // FIX: Cooldown antar serangan untuk mencegah spam
         if (Time.time - lastAttackEndTime < minAttackCooldown) return;
 
+        if (requireSwordToAttack && !hasSwordEquipped)
+        {
+            PlayerInteraction.ShowExternalPrompt("Ambil pedang di gudang terlebih dahulu untuk melawan babi!", 2.0f);
+            return;
+        }
+
         if (hasSwordEquipped && isSwordSheathed)
         {
+            PlayerInteraction.ShowExternalPrompt("Tekan [R] untuk menghunus pedang!", 1.5f);
             return;
         }
 

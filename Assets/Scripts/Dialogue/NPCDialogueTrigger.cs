@@ -4,8 +4,20 @@ using Cinemachine;
 
 public class NPCDialogueTrigger : MonoBehaviour
 {
+    [System.Serializable]
+    public struct QuestDialogueOverride
+    {
+        public string requiredActiveObjectiveId;
+        public DialogueData dialogue;
+        public string completeObjectiveIdOnEnd;
+    }
+
     [Header("Dialogue Data")]
     public DialogueData dialogue;
+
+    [Header("Stage-Based Dialogue Overrides (Optional)")]
+    [Tooltip("Dipakai jika NPC yang sama memiliki dialog lanjutan pada objektif quest tertentu (misal obj_BicaraNenek2).")]
+    public QuestDialogueOverride[] stageOverrides;
 
     [Header("Cameras")]
     [Tooltip("Camera to activate when speaker says something with Camera ID 'NPC'")]
@@ -35,6 +47,8 @@ public class NPCDialogueTrigger : MonoBehaviour
     [Tooltip("Sistem akan menyimpan jalur (path) pilihan agar tidak mengulang dari awal jika sudah pernah memilih opsi bersarang.")]
     public System.Collections.Generic.List<int> savedPath = new System.Collections.Generic.List<int>();
 
+    private QuestDialogueOverride? activeOverride;
+
     // Fungsi ini dipanggil dari UnityEvent OnInteract milik ObjectInteract.cs
     public void StartDialogue()
     {
@@ -44,13 +58,35 @@ public class NPCDialogueTrigger : MonoBehaviour
             return;
         }
 
-        if (dialogue == null)
+        DialogueData selectedDialogue = dialogue;
+        activeOverride = null;
+
+        if (stageOverrides != null && QuestManager.Instance != null)
+        {
+            foreach (var ov in stageOverrides)
+            {
+                if (!string.IsNullOrEmpty(ov.requiredActiveObjectiveId)
+                    && ov.dialogue != null
+                    && QuestManager.Instance.IsObjectiveActive(ov.requiredActiveObjectiveId))
+                {
+                    selectedDialogue = ov.dialogue;
+                    activeOverride = ov;
+                    break;
+                }
+            }
+        }
+
+        if (selectedDialogue == null)
         {
             Debug.LogWarning("DialogueData masih kosong di NPC ini!");
             return;
         }
 
-        DialogueManager.Instance.StartDialogue(dialogue, OnDialogueComplete, npcCamera, playerCamera, choiceCamera, npcAnimator, transform, savedPath, OnDialogueStateChanged, facePlayer);
+        // Untuk stage override (misal dialog ke-2 setelah berburu), mulai fresh tanpa memakai savedPath dari dialog ke-1
+        var pathToUse = activeOverride.HasValue ? null : savedPath;
+        System.Action<System.Collections.Generic.List<int>> stateCallback = activeOverride.HasValue ? null : OnDialogueStateChanged;
+
+        DialogueManager.Instance.StartDialogue(selectedDialogue, OnDialogueComplete, npcCamera, playerCamera, choiceCamera, npcAnimator, transform, pathToUse, stateCallback, facePlayer);
     }
 
     private void OnDialogueStateChanged(System.Collections.Generic.List<int> newPath)
@@ -61,11 +97,16 @@ public class NPCDialogueTrigger : MonoBehaviour
 
     private void OnDialogueComplete()
     {
-        if (!string.IsNullOrEmpty(completeObjectiveIdOnEnd) && QuestManager.Instance != null)
+        string objToComplete = activeOverride.HasValue
+            ? activeOverride.Value.completeObjectiveIdOnEnd
+            : completeObjectiveIdOnEnd;
+        activeOverride = null;
+
+        if (!string.IsNullOrEmpty(objToComplete) && QuestManager.Instance != null)
         {
-            if (QuestManager.Instance.IsObjectiveActive(completeObjectiveIdOnEnd))
+            if (QuestManager.Instance.IsObjectiveActive(objToComplete))
             {
-                QuestManager.Instance.AddProgress(completeObjectiveIdOnEnd, 1);
+                QuestManager.Instance.AddProgress(objToComplete, 1);
             }
         }
 

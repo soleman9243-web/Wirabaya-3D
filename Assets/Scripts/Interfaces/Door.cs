@@ -1,7 +1,6 @@
 using UnityEngine;
 using System.Collections;
-using UnityEngine.Events; // <-- untuk event OnOpened & OnClosed
-using UnityEngine.UI;
+using UnityEngine.Events;
 
 public class InteractDoor : MonoBehaviour
 {
@@ -12,29 +11,60 @@ public class InteractDoor : MonoBehaviour
     public bool isOpen = false;          // Status pintu terbuka/tutup
     public bool isOneWay = false;        // Jika true, hanya bisa dibuka sekali
 
+    [Header("Interaction Prompt & Audio (Opsional)")]
+    [Tooltip("Komponen InteractObject milik pintu agar teks F otomatis berubah Buka/Tutup.")]
+    public InteractObject linkedInteract;
+    public string closedInteractionText = "Tekan F untuk Buka Pintu";
+    public string openInteractionText = "Tekan F untuk Tutup Pintu";
+    public AudioSource audioSource;
+    public AudioClip openClip;
+    public AudioClip closeClip;
+
     private Quaternion closedRotation;   // Rotasi awal pintu
     private Quaternion openRotation;     // Rotasi terbuka
     private bool isMoving = false;       // Mencegah animasi ganda
+    private bool initialized = false;
 
     [Header("Events (Optional)")]
     public UnityEvent OnOpened;          // Bisa diisi suara / efek
     public UnityEvent OnClosed;          // Bisa diisi suara / efek
 
-   
-    void Start()
+    public bool IsMoving => isMoving;
+
+    private void Awake()
     {
+        InitializeDoor();
+    }
+
+    private void Start()
+    {
+        InitializeDoor();
+        SyncInteractPrompt();
+    }
+
+    private void InitializeDoor()
+    {
+        if (initialized) return;
+        initialized = true;
+
         if (doorPivot == null)
             doorPivot = transform;
+        if (linkedInteract == null)
+            linkedInteract = GetComponent<InteractObject>();
+        if (audioSource == null)
+            audioSource = GetComponent<AudioSource>();
 
-        // Simpan rotasi awal pintu
+        // Simpan rotasi awal pintu dalam keadaan tertutup
         closedRotation = doorPivot.localRotation;
         openRotation = closedRotation * Quaternion.Euler(0f, openAngle, 0f);
     }
 
     public void ToggleOpenClose()
     {
-        if (isMoving) return; // Jangan jalankan dua kali
+        if (isMoving) return;
+        if (isOneWay && isOpen) return;
 
+        InitializeDoor();
         if (isOpen)
         {
             StartCoroutine(CloseDoor());
@@ -45,46 +75,99 @@ public class InteractDoor : MonoBehaviour
         }
     }
 
-    private System.Collections.IEnumerator OpenDoor()
+    /// <summary>
+    /// Mengatur status pintu seketika tanpa animasi (untuk setup cutscene awal).
+    /// </summary>
+    public void SetOpenImmediate(bool open)
+    {
+        InitializeDoor();
+        StopAllCoroutines();
+        isMoving = false;
+        isOpen = open;
+        doorPivot.localRotation = open ? openRotation : closedRotation;
+        SyncInteractPrompt();
+    }
+
+    /// <summary>
+    /// Membuka pintu dengan animasi dari script cutscene tanpa syarat tambahan.
+    /// </summary>
+    public void OpenDoorProgrammatic()
+    {
+        InitializeDoor();
+        if (isOpen) return;
+        StopAllCoroutines();
+        StartCoroutine(OpenDoor());
+    }
+
+    /// <summary>
+    /// Menutup pintu dengan animasi dari script cutscene tanpa syarat tambahan.
+    /// </summary>
+    public void CloseDoorProgrammatic()
+    {
+        InitializeDoor();
+        if (!isOpen) return;
+        StopAllCoroutines();
+        StartCoroutine(CloseDoor());
+    }
+
+    private void SyncInteractPrompt()
+    {
+        if (linkedInteract != null)
+        {
+            linkedInteract.interactionText = isOpen ? openInteractionText : closedInteractionText;
+        }
+    }
+
+    private IEnumerator OpenDoor()
     {
         isMoving = true;
+        if (audioSource != null && openClip != null)
+        {
+            audioSource.PlayOneShot(openClip);
+        }
+
         float t = 0f;
         Quaternion startRot = doorPivot.localRotation;
 
         while (t < 1f)
         {
             t += Time.deltaTime * openSpeed;
-            doorPivot.localRotation = Quaternion.Slerp(startRot, openRotation, t);
+            doorPivot.localRotation = Quaternion.Slerp(startRot, openRotation, Mathf.Clamp01(t));
             yield return null;
         }
 
         doorPivot.localRotation = openRotation;
         isOpen = true;
         isMoving = false;
+        SyncInteractPrompt();
         OnOpened?.Invoke();
 
         if (isOneWay)
             this.enabled = false;
     }
 
-    private System.Collections.IEnumerator CloseDoor()
+    private IEnumerator CloseDoor()
     {
         isMoving = true;
+        if (audioSource != null && closeClip != null)
+        {
+            audioSource.PlayOneShot(closeClip);
+        }
+
         float t = 0f;
         Quaternion startRot = doorPivot.localRotation;
 
         while (t < 1f)
         {
             t += Time.deltaTime * openSpeed;
-            doorPivot.localRotation = Quaternion.Slerp(startRot, closedRotation, t);
+            doorPivot.localRotation = Quaternion.Slerp(startRot, closedRotation, Mathf.Clamp01(t));
             yield return null;
         }
 
         doorPivot.localRotation = closedRotation;
         isOpen = false;
         isMoving = false;
+        SyncInteractPrompt();
         OnClosed?.Invoke();
     }
-
-   
 }

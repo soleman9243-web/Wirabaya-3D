@@ -67,6 +67,7 @@ public class PlayerStatus : MonoBehaviour
     [SerializeField] private GameObject hitVfx;
 
     private bool isDead = false;
+    public bool IsDead => isDead;
 
     // Bar auto-hide tracking
     private float staminaLastChangedTime;

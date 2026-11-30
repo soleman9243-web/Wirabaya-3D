@@ -88,6 +88,8 @@ namespace StarterAssets.Prototype
         private int _animIDIsSprinting;
         private int _animIDIsArmedRunning;
         private int _animIDSpeed;
+        private int _animIDJump;
+        private int _animIDFreeFall;
 
         // State hashes
         private int _hashRunToStop;
@@ -149,6 +151,8 @@ namespace StarterAssets.Prototype
             _animIDIsSprinting = Animator.StringToHash("IsSprinting");
             _animIDIsArmedRunning = Animator.StringToHash("IsArmedRunning");
             _animIDSpeed = Animator.StringToHash("Speed");
+            _animIDJump = Animator.StringToHash("Jump");
+            _animIDFreeFall = Animator.StringToHash("FreeFall");
 
             _hashRunToStop = Animator.StringToHash(StateRunToStop);
             _hashLeftTurn = Animator.StringToHash(StateLeftTurn);
@@ -210,7 +214,13 @@ namespace StarterAssets.Prototype
             float currentSpeed = horizontalVelocity.magnitude;
             
             bool isMoving = _input.move != Vector2.zero;
-            bool isHoldingSword = _playerControl != null && _playerControl.hasSwordEquipped && !_playerControl.isSwordSheathed;
+            bool isGrounded = _tpc == null || _tpc.Grounded;
+            bool isJumpingOrAirborne = !isGrounded
+                || _animator.GetBool(_animIDJump)
+                || _animator.GetBool(_animIDFreeFall);
+            bool isHoldingSword = _tpc != null
+                ? _tpc.IsHoldingArmedWeapon()
+                : (_playerControl != null && _playerControl.hasSwordEquipped && !_playerControl.isSwordSheathed);
             bool isSprinting = _input.sprint && currentSpeed > 3.0f;
 
             // Cek state animator saat ini dan state tujuan (jika sedang transisi)
@@ -353,19 +363,19 @@ namespace StarterAssets.Prototype
             }
 
             // --- 1. SPRINT DETECTION ---
-            // Lari biasa (hanya jika TIDAK memegang pedang)
-            bool isSprintingNormal = isSprinting && isMoving && !isHoldingSword;
+            // Lari biasa (hanya jika di darat dan TIDAK sedang melompat / memegang senjata)
+            bool isSprintingNormal = !isJumpingOrAirborne && isSprinting && isMoving && !isHoldingSword;
             _animator.SetBool(_animIDIsSprinting, isSprintingNormal);
 
             // --- 2. ARMED RUNNING DETECTION ---
-            // Lari bawa pedang (berbeda animasinya dari lari biasa)
+            // Lari bawa pedang/kapak (hanya saat di darat agar animasi Jump/InAir tetap bisa diputar)
             // currentSpeed > 3.0f memastikan kalau JALAN (speed ~2.0), dia TIDAK trigger state ini.
-            bool isArmedRunning = isHoldingSword && isMoving && currentSpeed > 3.0f;
+            bool isArmedRunning = !isJumpingOrAirborne && isHoldingSword && isMoving && currentSpeed > 3.0f;
             _animator.SetBool(_animIDIsArmedRunning, isArmedRunning);
 
             // --- 3. ALL TURNS (IDLE TURN & 180 TURN) ---
-            // Saat memegang pedang (Combat Mode), kita matikan semua turn agar sangat responsif!
-            if (!isHoldingSword && !_isTurnPlaying && !_isInRunToStop && !_isInV2Animation && _mainCamera != null && _stopCooldownTimer <= 0f)
+            // Saat memegang pedang (Combat Mode) atau sedang di udara, matikan turn agar lompat & responsif!
+            if (!isHoldingSword && !isJumpingOrAirborne && !_isTurnPlaying && !_isInRunToStop && !_isInV2Animation && _mainCamera != null && _stopCooldownTimer <= 0f)
             {
                 if (isMoving)
                 {
@@ -427,8 +437,8 @@ namespace StarterAssets.Prototype
             }
 
             // --- 5. RUN TO STOP ---
-            // Saat memegang pedang (Combat Mode), kita matikan run-to-stop agar berhenti instan!
-            if (!isHoldingSword && _stopCooldownTimer <= 0f && !_isInRunToStop && !_isInV2Animation)
+            // Saat memegang pedang (Combat Mode) atau sedang melompat/di udara, matikan run-to-stop!
+            if (!isHoldingSword && !isJumpingOrAirborne && _stopCooldownTimer <= 0f && !_isInRunToStop && !_isInV2Animation)
             {
                 bool isNowStopping = !isMoving && currentSpeed < 1.0f;
                 

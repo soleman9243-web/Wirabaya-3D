@@ -130,6 +130,13 @@ namespace StarterAssets
         [Tooltip("Kata kunci nama prefab Tree Terrain yang dianggap sebagai Bush (pisahkan dengan koma).")]
         public string BushTreeKeywords = "bush,semak,shrub";
 
+        [Header("Armed / Axe Locomotion")]
+        [Tooltip("Objek senjata/kapak tambahan di tangan yang memicu animasi lari SwordRun saat aktif (selain SwordInHand milik PlayerControl).")]
+        public GameObject[] ArmedHandObjects;
+
+        [Tooltip("Kata kunci nama item atau objek di tangan kanan yang dianggap sebagai kapak/senjata untuk memicu animasi SwordRun (pisahkan dengan koma).")]
+        public string ArmedItemKeywords = "kapak,axe";
+
 
 
         [Space(10)]
@@ -293,6 +300,7 @@ namespace StarterAssets
 
         private GameObject _mainCamera;
         private PlayerControl _playerControl;
+        private PlayerItemController _playerItemController;
         private AudioSource _footstepAudioSource;
         private AudioSource _grassLoopSource;
         private AudioSource _bushLoopSource;
@@ -410,6 +418,7 @@ namespace StarterAssets
             _input = GetComponent<StarterAssetsInputs>();
             
             _playerControl = GetComponent<PlayerControl>();
+            _playerItemController = GetComponent<PlayerItemController>();
 
 #if ENABLE_INPUT_SYSTEM 
 
@@ -629,6 +638,20 @@ namespace StarterAssets
             CinemachineCameraTarget.transform.rotation = Quaternion.Euler(_cinemachineTargetPitch + CameraAngleOverride, _cinemachineTargetYaw, 0.0f);
         }
 
+        /// <summary>
+        /// Menyelaraskan arah bidik PlayerFollowCamera dengan sudut kamera minigame/cinematic agar transisi keluar tidak memutar kamera drastis.
+        /// </summary>
+        public void SetCameraTargetAngles(float yaw, float pitch)
+        {
+            _cinemachineTargetYaw = ClampAngle(yaw, float.MinValue, float.MaxValue);
+            _cinemachineTargetPitch = ClampAngle(pitch, BottomClamp, TopClamp);
+
+            if (CinemachineCameraTarget != null)
+            {
+                CinemachineCameraTarget.transform.rotation = Quaternion.Euler(_cinemachineTargetPitch + CameraAngleOverride, _cinemachineTargetYaw, 0.0f);
+            }
+        }
+
 
 
         private void Move()
@@ -648,7 +671,7 @@ namespace StarterAssets
 
             // --- LOGIKA PENGURANGAN STAMINA LARI ---
             bool isMoving = _input.move != Vector2.zero;
-            bool isHoldingSword = _playerControl != null && _playerControl.hasSwordEquipped && !_playerControl.isSwordSheathed;
+            bool isHoldingSword = IsHoldingArmedWeapon();
             bool hasPlayerStatus = PlayerStatus.Instance != null;
 
             if (hasPlayerStatus)
@@ -859,9 +882,17 @@ namespace StarterAssets
 
                 {
 
-                    _animator.SetBool(_animIDJump, false);
+                    // Jangan langsung reset parameter Jump di frame tepat setelah takeoff selama _verticalVelocity masih naik,
+                    // agar transisi Animator tidak kehilangan sinyal Jump saat sedang berlari / berlereng / FPS tinggi.
+                    if (_verticalVelocity <= 0.0f)
 
-                    _animator.SetBool(_animIDFreeFall, false);
+                    {
+
+                        _animator.SetBool(_animIDJump, false);
+
+                        _animator.SetBool(_animIDFreeFall, false);
+
+                    }
 
                 }
 
@@ -1876,6 +1907,130 @@ namespace StarterAssets
                 // Ini menjamin rotasi karakter 100% bergerak pas & bersamaan dengan langkah kaki animasi Mixamo!
                 transform.rotation *= _animator.deltaRotation;
             }
+        }
+
+        /// <summary>
+        /// True saat player memegang pedang terhunus atau kapak/objek senjata di tangan kanan
+        /// sehingga animasi lari menggunakan SwordRun dan Turn/RunToStop dimatikan.
+        /// </summary>
+        public bool IsHoldingArmedWeapon()
+        {
+            if (_playerControl != null && _playerControl.hasSwordEquipped && !_playerControl.isSwordSheathed)
+            {
+                return true;
+            }
+
+            return IsHoldingAxe();
+        }
+
+        /// <summary>
+        /// True hanya saat player benar-benar memegang kapak (ArmedHandObjects, item kapak di
+        /// PlayerItemController, objek aktif kapak di tangan kanan, atau senjata kapak di PlayerControl).
+        /// </summary>
+        public bool IsHoldingAxe()
+        {
+            if (_playerControl != null
+                && _playerControl.hasSwordEquipped
+                && !_playerControl.isSwordSheathed
+                && _playerControl.SwordInHand != null
+                && ContainsAnyKeyword(_playerControl.SwordInHand.name, ArmedItemKeywords))
+            {
+                return true;
+            }
+
+            if (ArmedHandObjects != null)
+            {
+                for (int i = 0; i < ArmedHandObjects.Length; i++)
+                {
+                    if (ArmedHandObjects[i] != null
+                        && ArmedHandObjects[i].activeInHierarchy
+                        && ContainsAnyKeyword(ArmedHandObjects[i].name, ArmedItemKeywords))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            if (_playerItemController != null)
+            {
+                if (_playerItemController.currentItem != null && _playerItemController.currentAmount > 0)
+                {
+                    if (ContainsAnyKeyword(_playerItemController.currentItem.itemName, ArmedItemKeywords)
+                        || ContainsAnyKeyword(_playerItemController.currentItem.heldModelName, ArmedItemKeywords))
+                    {
+                        return true;
+                    }
+                }
+
+                Transform handContainer = _playerItemController.rightHandItemContainer;
+                if (handContainer != null)
+                {
+                    for (int i = 0; i < handContainer.childCount; i++)
+                    {
+                        Transform child = handContainer.GetChild(i);
+                        if (child.gameObject.activeInHierarchy && ContainsAnyKeyword(child.name, ArmedItemKeywords))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// True jika player sedang memegang kapak ATAU sudah membuka akses kapak di PlayerControl.
+        /// </summary>
+        public bool HasAxeAccess()
+        {
+            if (IsHoldingAxe())
+            {
+                return true;
+            }
+
+            if (_playerControl != null && _playerControl.IsAxeWeaponEquipped())
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool ContainsAnyKeyword(string candidate, string csvKeywords)
+        {
+            if (string.IsNullOrEmpty(candidate) || string.IsNullOrWhiteSpace(csvKeywords))
+            {
+                return false;
+            }
+
+            int len = csvKeywords.Length;
+            int start = 0;
+            while (start <= len)
+            {
+                int comma = csvKeywords.IndexOf(',', start);
+                int end = comma >= 0 ? comma : len;
+
+                while (start < end && char.IsWhiteSpace(csvKeywords[start])) start++;
+                while (end > start && char.IsWhiteSpace(csvKeywords[end - 1])) end--;
+
+                int kwLen = end - start;
+                if (kwLen > 0)
+                {
+                    for (int i = 0; i <= candidate.Length - kwLen; i++)
+                    {
+                        if (string.Compare(candidate, i, csvKeywords, start, kwLen, System.StringComparison.OrdinalIgnoreCase) == 0)
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                if (comma < 0) break;
+                start = comma + 1;
+            }
+
+            return false;
         }
 
     }

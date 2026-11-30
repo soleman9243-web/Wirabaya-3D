@@ -292,6 +292,7 @@ public class EnemyAI : MonoBehaviour
         {
             playerParryComponent.DisableSpiderSense();
         }
+        if (weaponCollider != null) weaponCollider.enabled = false;
 
         if (attackCoroutine != null)
         {

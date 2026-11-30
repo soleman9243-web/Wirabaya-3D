@@ -40,12 +40,27 @@ public class ScreenFader : MonoBehaviour
         }
     }
 
+    public void SetBlackImmediate()
+    {
+        if (fadeImage == null) return;
+        fadeImage.gameObject.SetActive(true);
+        Color c = fadeImage.color;
+        c.a = 1f;
+        fadeImage.color = c;
+    }
+
     public IEnumerator FadeOut()
     {
+        yield return FadeOut(-1f);
+    }
+
+    public IEnumerator FadeOut(float customDuration)
+    {
+        float duration = customDuration > 0f ? customDuration : fadeDuration;
         if (fadeImage != null) fadeImage.gameObject.SetActive(true);
         float timer = 0f;
 
-        while (timer < fadeDuration)
+        while (timer < duration)
         {
             // Batasi lag spike maksimal 0.05 detik per frame
             timer += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
@@ -53,7 +68,7 @@ public class ScreenFader : MonoBehaviour
             if (fadeImage != null)
             {
                 Color color = fadeImage.color;
-                color.a = Mathf.Lerp(0f, 1f, timer / fadeDuration);
+                color.a = Mathf.Lerp(0f, 1f, Mathf.Clamp01(timer / duration));
                 fadeImage.color = color;
             }
 
@@ -70,11 +85,17 @@ public class ScreenFader : MonoBehaviour
 
     public IEnumerator FadeIn()
     {
+        yield return FadeIn(-1f);
+    }
+
+    public IEnumerator FadeIn(float customDuration)
+    {
+        float duration = customDuration > 0f ? customDuration : fadeDuration;
         if (fadeImage != null) fadeImage.gameObject.SetActive(true);
 
         float timer = 0f;
 
-        while (timer < fadeDuration)
+        while (timer < duration)
         {
             // Batasi lag spike maksimal 0.05 detik per frame agar animasi tidak ter-skip!
             timer += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
@@ -82,7 +103,7 @@ public class ScreenFader : MonoBehaviour
             if (fadeImage != null)
             {
                 Color color = fadeImage.color;
-                color.a = Mathf.Lerp(1f, 0f, timer / fadeDuration);
+                color.a = Mathf.Lerp(1f, 0f, Mathf.Clamp01(timer / duration));
                 fadeImage.color = color;
             }
 

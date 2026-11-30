@@ -400,21 +400,52 @@ public class RegionDiscoveryUI : MonoBehaviour
 
         int latinLen = latin.Length;
 
-        // Menyapu per-karakter dari kiri ke kanan
+        // Menyapu per-karakter dari kiri ke kanan (ala God of War: scramble Aksara Jawa -> Alfabet Latin)
+        char[] slotBuffer = new char[Mathf.Max(latinLen, 1)];
+        for (int k = 0; k < latinLen; k++)
+        {
+            if (latin[k] == ' ')
+                slotBuffer[k] = ' ';
+            else if (!string.IsNullOrEmpty(aksaraJawa) && k < aksaraJawa.Length && aksaraJawa[k] != ' ')
+                slotBuffer[k] = aksaraJawa[k];
+            else
+                slotBuffer[k] = scramblePool[Random.Range(0, scramblePool.Length)];
+        }
+
         for (int i = 0; i < latinLen; i++)
         {
             if (latin[i] == ' ')
             {
+                slotBuffer[i] = ' ';
                 continue;
             }
 
-            // 1. SFX tick per-karakter saat transisi
+            // Efek "compiling" Aksara Jawa acak sebelum mengunci huruf Latin di slot i
+            int rolls = 3;
+            float rollWait = Mathf.Max(0.015f, decodeDelayPerChar * 0.45f);
+            for (int r = 0; r < rolls; r++)
+            {
+                if (!string.IsNullOrEmpty(scramblePool))
+                {
+                    slotBuffer[i] = scramblePool[Random.Range(0, scramblePool.Length)];
+                }
+                aksaraText.text = new string(slotBuffer);
+                aksaraText.ForceMeshUpdate();
+                yield return new WaitForSeconds(rollWait);
+            }
+
+            slotBuffer[i] = ' ';
+            aksaraText.text = new string(slotBuffer);
+            aksaraText.ForceMeshUpdate();
+
+            // 1. SFX tick & particle burst per-karakter saat ter-compile
             PlaySFX(sfxDecodeTick, decodTickVolume);
+            EmitParticlesAtChar(latinText, i);
 
             // 2. Transisi crossfade dissolve murni di tempatnya (tanpa flip / rotasi)
             StartCoroutine(CrossfadeCharacter(i, 0.12f));
 
-            yield return new WaitForSeconds(decodeDelayPerChar);
+            yield return new WaitForSeconds(Mathf.Max(0.02f, decodeDelayPerChar * 0.55f));
         }
 
         // SFX complete

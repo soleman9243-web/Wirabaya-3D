@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using Cinemachine;
+using TMPro;
 
 public class TreeCuttingMinigame : MonoBehaviour
 {
@@ -16,12 +18,61 @@ public class TreeCuttingMinigame : MonoBehaviour
     [SerializeField] private RectTransform targetArea;
     [Tooltip("Garis yang bergerak bolak-balik.")]
     [SerializeField] private RectTransform movingLine;
+    [Tooltip("Teks TMP petunjuk klik kiri saat menebang (kosongkan untuk deteksi otomatis di dalam Minigame UI).")]
+    [SerializeField] private TMP_Text chopHintText;
+    [Tooltip("Arahan teks bahasa Inggris yang muncul selama minigame tebang pohon.")]
+    [SerializeField] private string chopHintMessage = "Left Click in the target zone";
+
+    [Header("Quest UI Integration")]
+    [Tooltip("Sembunyikan UI Quest sementara selama menebang pohon berlangsung, lalu munculkan kembali saat selesai.")]
+    [SerializeField] private bool hideQuestUiDuringMinigame = true;
+    [Tooltip("Objek UI Quest tambahan yang disembunyikan (kosongkan untuk auto-detect TitleText & ObjectiveText).")]
+    [SerializeField] private GameObject[] questUiElementsToHide;
 
     [Header("Cinematics & Effects")]
     [Tooltip("Kamera (Virtual Camera Cinemachine) yang dibawa player.")]
     [SerializeField] private CinemachineVirtualCamera treeCamera;
     [Tooltip("Sumber getaran kamera saat kapak mengenai pohon.")]
     [SerializeField] private CinemachineImpulseSource shakeImpulse;
+
+    [Space(4)]
+    [Tooltip("Kunci angle ChopCamera secara konsisten dari belakang-kanan bahu player saat menebang.")]
+    [SerializeField] private bool lockConsistentChopCamera = true;
+    [Tooltip("Priority ChopCamera saat menebang agar selalu mengalahkan PlayerFollowCamera.")]
+    [SerializeField] private int chopCameraPriority = 1000;
+    [SerializeField] private float chopCameraFOV = 40f;
+    [Tooltip("Sudut kamera relatif terhadap arah player ke pohon (derajat ke kanan, posisi over-the-right-shoulder agar player dan batang pohon sama-sama jelas terlihat).")]
+    [SerializeField] private float chopCamShoulderAngle = 46f;
+    [Tooltip("Jarak dasar ChopCamera di belakang area tebang (dekat jarak normal PlayerFollowCamera agar saat selesai transisi nyaris tak bergerak).")]
+    [SerializeField] private float chopCamDistance = 3.85f;
+    [Tooltip("Geseran posisi kamera ke kanan bahu player agar karakter & pohon bergeser ke kiri frame dan memberi ruang bagi UI bar.")]
+    [SerializeField] private float chopCamShoulderRightOffset = 0.72f;
+    [Tooltip("Tinggi posisi ChopCamera relatif terhadap kaki player.")]
+    [SerializeField] private float chopCamCameraElevation = 1.85f;
+    [Tooltip("Geseran titik bidik ke kanan titik tengah player-pohon agar pohon tetap nyaman di sisi kiri dan tidak terpotong tepi layar.")]
+    [SerializeField] private float chopCamLookRightOffset = 0.85f;
+    [Tooltip("Tinggi titik bidik ChopCamera relatif terhadap kaki player.")]
+    [SerializeField] private float chopCamTargetElevation = 1.48f;
+    [Tooltip("Durasi blend halus saat masuk ke sudut kamera tebang pohon (detik).")]
+    [SerializeField] private float chopCamEnterBlendDuration = 0.45f;
+    [Tooltip("Durasi blend singkat saat keluar ke PlayerFollowCamera supaya langsung fokus melihat pohon tumbang.")]
+    [SerializeField] private float chopCamExitBlendDuration = 0.25f;
+
+    [Space(4)]
+    [Tooltip("Kekuatan getaran kamera saat berhasil mengenai target (dibuat sangat halus / hampir tak terlihat).")]
+    [SerializeField] private float hitCameraShakeForce = 0.05f;
+    [Tooltip("Durasi getaran kamera saat berhasil (detik).")]
+    [SerializeField] private float hitCameraShakeDuration = 0.14f;
+
+    [Space(4)]
+    [Tooltip("Kekuatan getaran kamera saat bar tebang pohon tidak berhasil / melenceng (lebih besar dari saat berhasil).")]
+    [SerializeField] private float failCameraShakeForce = 0.75f;
+    [Tooltip("Durasi getaran kamera saat bar gagal (detik). Isi <= 0 untuk mengikuti Fail Delay.")]
+    [SerializeField] private float failCameraShakeDuration = 0.5f;
+    [Tooltip("Intensitas getaran horizontal UI bar saat gagal (pixel).")]
+    [SerializeField] private float failUIShakeIntensityX = 10f;
+    [Tooltip("Intensitas getaran vertikal UI bar saat gagal (pixel).")]
+    [SerializeField] private float failUIShakeIntensityY = 5f;
 
     [Header("Settings")]
     [Tooltip("Centang ini jika UI Bar Anda berbentuk vertikal (berdiri), hilangkan centang jika horizontal (mendatar).")]
@@ -69,6 +120,23 @@ public class TreeCuttingMinigame : MonoBehaviour
     private MonoBehaviour playerMovement;
     private bool isStriking = false;
     private Coroutine strikeCoroutine;
+    private Coroutine cameraShakeCoroutine;
+    private RectTransform cachedUiRect;
+    private Vector2 cachedUiOriginalPos;
+    private bool hasCachedUiOriginalPos = false;
+    private Camera activeFallbackCam;
+    private Vector3 activeFallbackOriginalLocalPos;
+    private bool hasFallbackCamOffset = false;
+    private CinemachineImpulseDefinition failImpulseDefinition;
+
+    private readonly List<GameObject> hiddenQuestObjects = new List<GameObject>();
+    private bool hasSavedTreeCamState = false;
+    private int savedTreeCamPriority;
+    private float savedTreeCamFOV;
+    private Transform savedTreeCamFollow;
+    private Transform savedTreeCamLookAt;
+    private bool hasRegisteredBlendOverride = false;
+    private CinemachineCore.GetBlendOverrideDelegate previousBlendOverride;
 
     public bool IsPlaying => isPlaying;
 
@@ -83,11 +151,23 @@ public class TreeCuttingMinigame : MonoBehaviour
             Destroy(gameObject);
             return;
         }
+
+        RegisterBlendOverride();
+        ApplyChopHintText();
         if (minigameUI != null) minigameUI.SetActive(false);
+    }
+
+    private void OnEnable()
+    {
+        if (Instance == this)
+        {
+            RegisterBlendOverride();
+        }
     }
 
     private void Start()
     {
+        ApplyChopHintText();
         if (minigameUI != null)
         {
             minigameUI.SetActive(false);
@@ -105,8 +185,8 @@ public class TreeCuttingMinigame : MonoBehaviour
             return;
         }
 
-        // Garis hanya bergerak dan menerima klik jika tidak sedang dalam proses mengayun
-        if (!isStriking)
+        // Garis hanya bergerak dan menerima klik jika UI tebang sudah tampil dan tidak sedang mengayun
+        if ((minigameUI == null || minigameUI.activeSelf) && !isStriking)
         {
             MoveLine();
 
@@ -167,24 +247,16 @@ public class TreeCuttingMinigame : MonoBehaviour
             }
         }
 
-        // SYARAT: Cek apakah pedang/kapak sudah di-equip (ditarik dari sarung)
-        if (playerTransform != null)
+        // SYARAT: Cek apakah player memiliki akses kapak
+        if (!CanPlayerUseAxeForMinigame())
         {
-            MonoBehaviour pc = playerTransform.GetComponent("PlayerControl") as MonoBehaviour;
-            if (pc != null)
-            {
-                System.Reflection.FieldInfo sheathedField = pc.GetType().GetField("isSwordSheathed");
-                if (sheathedField != null)
-                {
-                    bool isSheathed = (bool)sheathedField.GetValue(pc);
-                    if (isSheathed)
-                    {
-                        Debug.LogWarning("Anda harus menarik pedang/kapak terlebih dahulu (Tekan R)!");
-                        return; // Batal mulai minigame
-                    }
-                }
-            }
+            Debug.LogWarning("Anda harus memegang kapak terlebih dahulu untuk menebang pohon!");
+            currentTree = null;
+            if (minigameUI != null) minigameUI.SetActive(false);
+            return;
         }
+
+        PrepareAxeVisualForChopping();
 
         // Pindah posisi mendekati pohon ke titik yang selalu tetap di depan luka tebangan
         Vector3 newPos;
@@ -212,6 +284,12 @@ public class TreeCuttingMinigame : MonoBehaviour
             if (playerMovement == null) playerMovement = playerTransform.GetComponent("StarterAssets.ThirdPersonController") as MonoBehaviour;
         }
 
+        // Sembunyikan UI Quest begitu interaksi menebang dimulai agar layar fokus ke minigame
+        if (hideQuestUiDuringMinigame)
+        {
+            HideQuestUI();
+        }
+
         // Mulai rutin jalan otomatis ke titik tebang
         if (walkCoroutine != null) StopCoroutine(walkCoroutine);
         walkCoroutine = StartCoroutine(WalkToTreeRoutine(newPos, currentTree.transform.position));
@@ -219,6 +297,7 @@ public class TreeCuttingMinigame : MonoBehaviour
 
     private Coroutine walkCoroutine;
     public float autoWalkSpeed = 2f;
+    private bool suspendedHandItemDuringChop = false;
 
     private System.Collections.IEnumerator WalkToTreeRoutine(Vector3 targetPos, Vector3 lookPos)
     {
@@ -282,8 +361,113 @@ public class TreeCuttingMinigame : MonoBehaviour
         playerTransform.LookAt(lookPos);
         if (playerRotationOffset != 0f) playerTransform.Rotate(0, playerRotationOffset, 0);
 
+        // Pastikan masih memiliki akses kapak sebelum membuka UI minigame
+        if (!CanPlayerUseAxeForMinigame())
+        {
+            QuitMinigame();
+            yield break;
+        }
+
         // Setelah sampai di titik, mulai UI dan gamenya!
         StartMinigameCore();
+    }
+
+    private bool CanPlayerUseAxeForMinigame()
+    {
+        if (playerTransform != null)
+        {
+            var tpc = playerTransform.GetComponent<StarterAssets.ThirdPersonController>();
+            if (tpc != null && tpc.HasAxeAccess())
+            {
+                return true;
+            }
+        }
+
+        return IsPlayerHoldingAxe();
+    }
+
+    private void PrepareAxeVisualForChopping()
+    {
+        suspendedHandItemDuringChop = false;
+        if (playerTransform == null) return;
+
+        var itemCtrl = playerTransform.GetComponent<PlayerItemController>();
+        bool isResourceAxeInHand = IsItemControllerHoldingAxe(itemCtrl);
+
+        // Hanya sembunyikan item non-kapak (misal kayu/daging) jika memakai kapak permanen.
+        // Jika kapak adalah item di PlayerItemController (kapak Resource Alur 1), biarkan kapak tetap terlihat di tangan!
+        if (itemCtrl != null && itemCtrl.currentAmount > 0 && !isResourceAxeInHand)
+        {
+            itemCtrl.SuspendHandVisualForTool(true);
+            suspendedHandItemDuringChop = true;
+        }
+        else if (itemCtrl != null && isResourceAxeInHand)
+        {
+            itemCtrl.SuspendHandVisualForTool(false);
+        }
+
+        var pc = playerTransform.GetComponent<PlayerControl>();
+        if (pc != null && pc.IsAxeWeaponEquipped() && pc.isSwordSheathed)
+        {
+            pc.ForceDrawImmediate();
+        }
+    }
+
+    private bool IsItemControllerHoldingAxe(PlayerItemController itemCtrl)
+    {
+        if (itemCtrl == null || itemCtrl.currentItem == null || itemCtrl.currentAmount <= 0) return false;
+        string itemName = itemCtrl.currentItem.itemName ?? string.Empty;
+        string modelName = itemCtrl.currentItem.heldModelName ?? string.Empty;
+        return itemName.IndexOf("kapak", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || itemName.IndexOf("axe", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || modelName.IndexOf("kapak", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || modelName.IndexOf("axe", System.StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    private bool IsPlayerHoldingAxe()
+    {
+        if (playerTransform != null)
+        {
+            var tpc = playerTransform.GetComponent<StarterAssets.ThirdPersonController>();
+            if (tpc != null)
+            {
+                return tpc.IsHoldingAxe();
+            }
+
+            var itemCtrl = playerTransform.GetComponent<PlayerItemController>();
+            if (itemCtrl != null)
+            {
+                if (itemCtrl.currentItem != null && itemCtrl.currentAmount > 0)
+                {
+                    string itemName = itemCtrl.currentItem.itemName ?? string.Empty;
+                    string modelName = itemCtrl.currentItem.heldModelName ?? string.Empty;
+                    if (itemName.IndexOf("kapak", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        || itemName.IndexOf("axe", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        || modelName.IndexOf("kapak", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        || modelName.IndexOf("axe", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return true;
+                    }
+                }
+
+                if (itemCtrl.rightHandItemContainer != null)
+                {
+                    for (int i = 0; i < itemCtrl.rightHandItemContainer.childCount; i++)
+                    {
+                        Transform child = itemCtrl.rightHandItemContainer.GetChild(i);
+                        if (child.gameObject.activeInHierarchy
+                            && (child.name.IndexOf("kapak", System.StringComparison.OrdinalIgnoreCase) >= 0
+                                || child.name.IndexOf("axe", System.StringComparison.OrdinalIgnoreCase) >= 0))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        var fallbackTpc = FindFirstObjectByType<StarterAssets.ThirdPersonController>();
+        return fallbackTpc != null && fallbackTpc.IsHoldingAxe();
     }
 
     private void StartMinigameCore()
@@ -291,6 +475,11 @@ public class TreeCuttingMinigame : MonoBehaviour
         // Reset state
         isStriking = false;
         if (strikeCoroutine != null) StopCoroutine(strikeCoroutine);
+
+        if (hideQuestUiDuringMinigame)
+        {
+            HideQuestUI();
+        }
 
         // Mainkan animasi bersiap tebang
         if (playerAnimator != null)
@@ -300,15 +489,18 @@ public class TreeCuttingMinigame : MonoBehaviour
             if (!string.IsNullOrEmpty(startChoppingTrigger)) playerAnimator.SetTrigger(startChoppingTrigger);
         }
 
-        // Tampilkan UI
-        if (minigameUI != null) minigameUI.SetActive(true);
+        // Pastikan teks arahan bahasa Inggris terpasang & tampilkan UI
+        ApplyChopHintText();
+        if (minigameUI != null)
+        {
+            minigameUI.SetActive(true);
+            CacheAndResetUiPosition();
+        }
         isPlaying = true;
 
-        // Nyalakan kamera khusus tebang (tanpa mengubah LookAt secara otomatis)
-        if (treeCamera != null)
-        {
-            treeCamera.gameObject.SetActive(true);
-        }
+        // Kunci angle ChopCamera di belakang-kanan bahu player (sama setiap pohon)
+        ActivateChopCamera();
+        EnsureActiveCamerasCanHearImpulse();
         
         UpdateTargetSize();
         
@@ -319,32 +511,64 @@ public class TreeCuttingMinigame : MonoBehaviour
         RandomizeTargetPosition();
         UpdateTreeVisuals();
         
-        // Mulai garis dari tengah
-        movingLine.anchoredPosition = new Vector2(0, movingLine.anchoredPosition.y);
+        // Mulai garis dari tengah sumbu gerak bar
+        if (movingLine != null)
+        {
+            movingLine.anchoredPosition = isVertical
+                ? new Vector2(movingLine.anchoredPosition.x, 0f)
+                : new Vector2(0f, movingLine.anchoredPosition.y);
+        }
+    }
+
+    private float GetHalfExtentAlongAxis(RectTransform child, bool verticalAxis)
+    {
+        if (child == null) return 0f;
+
+        Vector2 rightVec = child.localRotation * Vector3.right;
+        Vector2 upVec = child.localRotation * Vector3.up;
+        float halfW = (child.rect.width * Mathf.Abs(child.localScale.x)) * 0.5f;
+        float halfH = (child.rect.height * Mathf.Abs(child.localScale.y)) * 0.5f;
+
+        return verticalAxis
+            ? Mathf.Abs(rightVec.y) * halfW + Mathf.Abs(upVec.y) * halfH
+            : Mathf.Abs(rightVec.x) * halfW + Mathf.Abs(upVec.x) * halfH;
+    }
+
+    private bool IsChildRotatedPerpendicular(RectTransform child)
+    {
+        if (child == null) return false;
+        Vector2 rightVec = child.localRotation * Vector3.right;
+        return isVertical
+            ? Mathf.Abs(rightVec.x) > Mathf.Abs(rightVec.y)
+            : Mathf.Abs(rightVec.y) > Mathf.Abs(rightVec.x);
+    }
+
+    private float GetTravelMaxLimit(RectTransform child)
+    {
+        if (minigameBar == null) return 0f;
+        float barHalf = (isVertical ? minigameBar.rect.height : minigameBar.rect.width) * 0.5f;
+        float childHalf = GetHalfExtentAlongAxis(child, isVertical);
+        return Mathf.Max(0f, barHalf - childHalf);
     }
 
     private void UpdateTargetSize()
     {
-        if (targetWidths != null && targetWidths.Length > 0)
+        if (targetWidths != null && targetWidths.Length > 0 && targetArea != null)
         {
             int index = Mathf.Clamp(currentTree.currentHits, 0, targetWidths.Length - 1);
             float newSize = targetWidths[index];
-            if (isVertical)
-            {
-                targetArea.sizeDelta = new Vector2(targetArea.sizeDelta.x, newSize);
-            }
-            else
-            {
-                targetArea.sizeDelta = new Vector2(newSize, targetArea.sizeDelta.y);
-            }
+            bool useYDelta = isVertical ^ IsChildRotatedPerpendicular(targetArea);
+            targetArea.sizeDelta = useYDelta
+                ? new Vector2(targetArea.sizeDelta.x, newSize)
+                : new Vector2(newSize, targetArea.sizeDelta.y);
         }
     }
 
     private void MoveLine()
     {
-        float maxLimit = isVertical ? 
-            (minigameBar.rect.height / 2f) - (movingLine.rect.height / 2f) : 
-            (minigameBar.rect.width / 2f) - (movingLine.rect.width / 2f);
+        if (minigameBar == null || movingLine == null) return;
+
+        float maxLimit = GetTravelMaxLimit(movingLine);
         float minLimit = -maxLimit;
 
         float step = currentLineSpeed * Time.deltaTime;
@@ -395,16 +619,13 @@ public class TreeCuttingMinigame : MonoBehaviour
 
     private void CheckHit()
     {
-        if (isStriking) return;
+        if (isStriking || targetArea == null || movingLine == null) return;
 
-        float targetMin = isVertical ? 
-            targetArea.anchoredPosition.y - (targetArea.rect.height / 2f) : 
-            targetArea.anchoredPosition.x - (targetArea.rect.width / 2f);
-            
-        float targetMax = isVertical ? 
-            targetArea.anchoredPosition.y + (targetArea.rect.height / 2f) : 
-            targetArea.anchoredPosition.x + (targetArea.rect.width / 2f);
-            
+        float targetHalf = GetHalfExtentAlongAxis(targetArea, isVertical);
+        float targetCenter = isVertical ? targetArea.anchoredPosition.y : targetArea.anchoredPosition.x;
+        float targetMin = targetCenter - targetHalf;
+        float targetMax = targetCenter + targetHalf;
+
         float linePos = isVertical ? movingLine.anchoredPosition.y : movingLine.anchoredPosition.x;
 
         bool isHit = (linePos >= targetMin && linePos <= targetMax);
@@ -417,18 +638,18 @@ public class TreeCuttingMinigame : MonoBehaviour
     {
         isStriking = true;
 
-        // Panggil trigger animasi ayun kapak KAPANPUN player klik (baik sukses maupun gagal)
-        if (playerAnimator != null)
-        {
-            if (!string.IsNullOrEmpty(chopStrikeTrigger)) playerAnimator.ResetTrigger(chopStrikeTrigger);
-            if (!string.IsNullOrEmpty(chopStrikeTrigger)) playerAnimator.SetTrigger(chopStrikeTrigger);
-        }
-
-        // Tunggu animasi ayunan kapak sampai kapak seolah-olah menyentuh pohon
-        yield return new WaitForSeconds(strikeHitDelay);
-
         if (isHit)
         {
+            // Animasi ayunan kapak hanya dijalankan saat tebasan berhasil mengenai target area
+            if (playerAnimator != null && !string.IsNullOrEmpty(chopStrikeTrigger))
+            {
+                playerAnimator.ResetTrigger(chopStrikeTrigger);
+                playerAnimator.SetTrigger(chopStrikeTrigger);
+            }
+
+            // Tunggu animasi ayunan kapak sampai kapak seolah-olah menyentuh pohon
+            yield return new WaitForSeconds(strikeHitDelay);
+
             // SUKSES MENEBANG (Dapatkan impact, efek partikel, dan lanjut progress)
             currentTree.currentHits++;
             UpdateTreeVisuals();
@@ -451,7 +672,8 @@ public class TreeCuttingMinigame : MonoBehaviour
                     currentTree.hitParticle.Play();
                 }
             }
-            if (shakeImpulse != null) shakeImpulse.GenerateImpulse();
+
+            StartCameraShake(hitCameraShakeForce, hitCameraShakeDuration);
 
             if (currentTree.currentHits >= maxHits)
             {
@@ -470,7 +692,12 @@ public class TreeCuttingMinigame : MonoBehaviour
         }
         else
         {
-            // GAGAL MENEBANG
+            // GAGAL MENEBANG: animasi tebang tidak berjalan, UI bar + kamera ikut shake lebih kuat
+            if (playerAnimator != null && !string.IsNullOrEmpty(chopStrikeTrigger))
+            {
+                playerAnimator.ResetTrigger(chopStrikeTrigger);
+            }
+
             if (currentTree != null)
             {
                 currentTree.currentFails++;
@@ -478,70 +705,543 @@ public class TreeCuttingMinigame : MonoBehaviour
             
             OnMinigameFailedRound?.Invoke();
 
-            // Panggil impulse kamera (getaran) saat gagal menebang
-            if (shakeImpulse != null) shakeImpulse.GenerateImpulse();
+            float camShakeDur = failCameraShakeDuration > 0f ? failCameraShakeDuration : failDelay;
+            StartCameraShake(failCameraShakeForce, camShakeDur);
 
-            // Animasi UI Bergetar saat gagal
-            RectTransform uiRect = minigameUI.GetComponent<RectTransform>();
-            Vector2 originalPos = Vector2.zero;
-            if (uiRect != null) originalPos = uiRect.anchoredPosition;
+            CacheAndResetUiPosition();
 
             float shakeTimer = 0f;
             while (shakeTimer < failDelay)
             {
                 shakeTimer += Time.deltaTime;
-                if (uiRect != null)
+
+                if (cachedUiRect != null)
                 {
-                    // Getar acak ke kiri-kanan dan atas-bawah dengan intensitas 10 pixel
-                    float offsetX = UnityEngine.Random.Range(-10f, 10f);
-                    float offsetY = UnityEngine.Random.Range(-5f, 5f);
-                    uiRect.anchoredPosition = originalPos + new Vector2(offsetX, offsetY);
+                    float offsetX = UnityEngine.Random.Range(-failUIShakeIntensityX, failUIShakeIntensityX);
+                    float offsetY = UnityEngine.Random.Range(-failUIShakeIntensityY, failUIShakeIntensityY);
+                    cachedUiRect.anchoredPosition = cachedUiOriginalPos + new Vector2(offsetX, offsetY);
                 }
+
                 yield return null;
             }
 
             // Kembalikan UI ke posisi semula setelah selesai getar
-            if (uiRect != null) uiRect.anchoredPosition = originalPos;
+            RestoreUiPosition();
 
             // Perbarui kecepatan akibat pinalti gagal
-            int countedFails = Mathf.Min(currentTree.currentFails, maxFailPenaltyCount);
-            currentLineSpeed = baseLineSpeed * Mathf.Pow(speedMultiplierPerHit, currentTree.currentHits) * Mathf.Pow(speedMultiplierPerFail, countedFails);
+            int countedFails = currentTree != null ? Mathf.Min(currentTree.currentFails, maxFailPenaltyCount) : 0;
+            currentLineSpeed = baseLineSpeed * Mathf.Pow(speedMultiplierPerHit, currentTree != null ? currentTree.currentHits : 0) * Mathf.Pow(speedMultiplierPerFail, countedFails);
             
             isStriking = false;
         }
     }
 
+    private void StartCameraShake(float force, float duration)
+    {
+        if (force <= 0f || duration <= 0f) return;
+
+        EnsureActiveCamerasCanHearImpulse();
+        if (shakeImpulse != null)
+        {
+            shakeImpulse.GenerateImpulseWithForce(force);
+        }
+
+        if (cameraShakeCoroutine != null)
+        {
+            StopCoroutine(cameraShakeCoroutine);
+            RestoreFallbackCameraPosition();
+        }
+        cameraShakeCoroutine = StartCoroutine(CameraShakeRoutine(force, duration));
+    }
+
+    private System.Collections.IEnumerator CameraShakeRoutine(float force, float duration)
+    {
+        bool hasActiveVcamListener = HasActiveVirtualCameraListener();
+        activeFallbackCam = !hasActiveVcamListener ? Camera.main : null;
+        hasFallbackCamOffset = activeFallbackCam != null;
+        if (hasFallbackCamOffset)
+        {
+            activeFallbackOriginalLocalPos = activeFallbackCam.transform.localPosition;
+        }
+
+        float timer = 0f;
+        float burstInterval = 0.06f;
+        float nextBurstTime = 0f;
+
+        while (timer < duration)
+        {
+            timer += Time.deltaTime;
+            float decay = 1f - Mathf.Clamp01(timer / Mathf.Max(0.01f, duration));
+
+            if (hasActiveVcamListener)
+            {
+                if (timer >= nextBurstTime)
+                {
+                    EmitCameraImpulseBurst(force, decay);
+                    nextBurstTime += burstInterval;
+                }
+            }
+            else if (hasFallbackCamOffset && activeFallbackCam != null)
+            {
+                float strength = force * 0.25f * decay;
+                activeFallbackCam.transform.localPosition = activeFallbackOriginalLocalPos + new Vector3(
+                    UnityEngine.Random.Range(-strength, strength),
+                    UnityEngine.Random.Range(-strength, strength),
+                    0f
+                );
+            }
+
+            yield return null;
+        }
+
+        RestoreFallbackCameraPosition();
+        cameraShakeCoroutine = null;
+    }
+
+    private void CacheAndResetUiPosition()
+    {
+        if (minigameUI == null) return;
+        if (cachedUiRect == null)
+        {
+            cachedUiRect = minigameUI.GetComponent<RectTransform>();
+        }
+        if (cachedUiRect != null)
+        {
+            if (!hasCachedUiOriginalPos)
+            {
+                cachedUiOriginalPos = cachedUiRect.anchoredPosition;
+                hasCachedUiOriginalPos = true;
+            }
+            else
+            {
+                cachedUiRect.anchoredPosition = cachedUiOriginalPos;
+            }
+        }
+    }
+
+    private void RestoreFallbackCameraPosition()
+    {
+        if (hasFallbackCamOffset && activeFallbackCam != null)
+        {
+            activeFallbackCam.transform.localPosition = activeFallbackOriginalLocalPos;
+        }
+        hasFallbackCamOffset = false;
+        activeFallbackCam = null;
+    }
+
+    private void RestoreUiPosition()
+    {
+        if (cachedUiRect != null && hasCachedUiOriginalPos)
+        {
+            cachedUiRect.anchoredPosition = cachedUiOriginalPos;
+        }
+    }
+
+    private void RestoreUiAndCameraState()
+    {
+        RestoreUiPosition();
+        RestoreFallbackCameraPosition();
+    }
+
+    private CinemachineVirtualCameraBase GetActiveBrainVirtualCamera()
+    {
+        Camera mainCam = Camera.main;
+        if (mainCam == null) return null;
+
+        CinemachineBrain brain = mainCam.GetComponent<CinemachineBrain>();
+        if (brain != null && brain.ActiveVirtualCamera is Component activeVcamComp)
+        {
+            return activeVcamComp.GetComponent<CinemachineVirtualCameraBase>();
+        }
+        return null;
+    }
+
+    private void EnsureActiveCamerasCanHearImpulse()
+    {
+        EnsureListenerOnVcam(treeCamera);
+        EnsureListenerOnVcam(GetActiveBrainVirtualCamera());
+    }
+
+    private void EnsureListenerOnVcam(CinemachineVirtualCameraBase vcam)
+    {
+        if (vcam == null) return;
+        CinemachineImpulseListener listener = vcam.GetComponent<CinemachineImpulseListener>();
+        if (listener == null)
+        {
+            listener = vcam.gameObject.AddComponent<CinemachineImpulseListener>();
+            listener.m_ApplyAfter = CinemachineCore.Stage.Noise;
+            listener.m_ChannelMask = 1;
+            listener.m_Gain = 1f;
+            listener.m_Use2DDistance = false;
+            listener.m_UseCameraSpace = true;
+        }
+    }
+
+    private bool HasActiveVirtualCameraListener()
+    {
+        if (treeCamera != null && treeCamera.isActiveAndEnabled && treeCamera.GetComponent<CinemachineImpulseListener>() != null)
+        {
+            return true;
+        }
+
+        CinemachineVirtualCameraBase activeBrainVcam = GetActiveBrainVirtualCamera();
+        return activeBrainVcam != null && activeBrainVcam.GetComponent<CinemachineImpulseListener>() != null;
+    }
+
+    private void EmitCameraImpulseBurst(float baseForce, float decay)
+    {
+        if (failImpulseDefinition == null)
+        {
+            failImpulseDefinition = new CinemachineImpulseDefinition
+            {
+                m_ImpulseChannel = 1,
+                m_ImpulseShape = CinemachineImpulseDefinition.ImpulseShapes.Rumble,
+                m_ImpulseDuration = 0.14f,
+                m_ImpulseType = CinemachineImpulseDefinition.ImpulseTypes.Uniform,
+                m_DissipationRate = 0.25f,
+                m_DissipationDistance = 100f,
+                m_PropagationSpeed = 343f
+            };
+        }
+
+        Vector2 dir = UnityEngine.Random.insideUnitCircle;
+        if (dir.sqrMagnitude < 0.1f) dir = new Vector2(1f, 0.5f);
+        dir.Normalize();
+
+        Vector3 vel = new Vector3(dir.x, dir.y, 0f) * (baseForce * Mathf.Max(0.2f, decay));
+        Vector3 origin = playerTransform != null ? playerTransform.position : transform.position;
+        failImpulseDefinition.CreateEvent(origin, vel);
+    }
+
+    private void OnDisable()
+    {
+        if (isPlaying)
+        {
+            QuitMinigame();
+        }
+        else
+        {
+            RestoreQuestUI();
+            RestoreChopCamera();
+        }
+
+        UnregisterBlendOverride();
+    }
+
+    private void OnDestroy()
+    {
+        UnregisterBlendOverride();
+    }
+
+    private void RegisterBlendOverride()
+    {
+        if (hasRegisteredBlendOverride) return;
+        previousBlendOverride = CinemachineCore.GetBlendOverride;
+        CinemachineCore.GetBlendOverride = OnCinemachineBlendOverride;
+        hasRegisteredBlendOverride = true;
+    }
+
+    private void UnregisterBlendOverride()
+    {
+        if (!hasRegisteredBlendOverride) return;
+        if (CinemachineCore.GetBlendOverride == (CinemachineCore.GetBlendOverrideDelegate)OnCinemachineBlendOverride)
+        {
+            CinemachineCore.GetBlendOverride = previousBlendOverride;
+        }
+        previousBlendOverride = null;
+        hasRegisteredBlendOverride = false;
+    }
+
+    private CinemachineBlendDefinition OnCinemachineBlendOverride(
+        ICinemachineCamera fromVcam,
+        ICinemachineCamera toVcam,
+        CinemachineBlendDefinition defaultBlend,
+        MonoBehaviour owner)
+    {
+        if (treeCamera != null)
+        {
+            GameObject chopCamObj = treeCamera.gameObject;
+            if (toVcam != null && toVcam.VirtualCameraGameObject == chopCamObj)
+            {
+                return new CinemachineBlendDefinition(
+                    CinemachineBlendDefinition.Style.EaseInOut,
+                    Mathf.Max(0f, chopCamEnterBlendDuration));
+            }
+
+            if (fromVcam != null && fromVcam.VirtualCameraGameObject == chopCamObj)
+            {
+                return new CinemachineBlendDefinition(
+                    CinemachineBlendDefinition.Style.EaseInOut,
+                    Mathf.Max(0f, chopCamExitBlendDuration));
+            }
+        }
+
+        if (previousBlendOverride != null)
+        {
+            return previousBlendOverride(fromVcam, toVcam, defaultBlend, owner);
+        }
+
+        return defaultBlend;
+    }
+
+    private void ApplyChopHintText()
+    {
+        if (chopHintText == null && minigameUI != null)
+        {
+            TMP_Text[] candidates = minigameUI.GetComponentsInChildren<TMP_Text>(true);
+            TMP_Text fallback = null;
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                TMP_Text t = candidates[i];
+                if (t == null) continue;
+                bool isInsideBar = minigameBar != null && (t.transform == minigameBar || t.transform.IsChildOf(minigameBar));
+                if (!isInsideBar)
+                {
+                    chopHintText = t;
+                    break;
+                }
+                if (fallback == null) fallback = t;
+            }
+            if (chopHintText == null) chopHintText = fallback;
+        }
+
+        if (chopHintText == null) return;
+
+        if (!string.IsNullOrEmpty(chopHintMessage))
+        {
+            chopHintText.text = chopHintMessage;
+        }
+
+        chopHintText.alignment = TextAlignmentOptions.Center;
+        chopHintText.textWrappingMode = TextWrappingModes.NoWrap;
+        chopHintText.overflowMode = TextOverflowModes.Overflow;
+        if (chopHintText.fontSize > 28f)
+        {
+            chopHintText.fontSize = 26f;
+        }
+
+        RectTransform rt = chopHintText.rectTransform;
+        if (rt != null && rt.sizeDelta.x < 420f)
+        {
+            rt.sizeDelta = new Vector2(420f, rt.sizeDelta.y);
+        }
+    }
+
+    private void HideQuestUI()
+    {
+        if (!hideQuestUiDuringMinigame) return;
+
+        var candidates = new List<GameObject>();
+        if (questUiElementsToHide != null)
+        {
+            for (int i = 0; i < questUiElementsToHide.Length; i++)
+            {
+                if (questUiElementsToHide[i] != null) candidates.Add(questUiElementsToHide[i]);
+            }
+        }
+
+        QuestUI[] questUIs = FindObjectsByType<QuestUI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        for (int i = 0; i < questUIs.Length; i++)
+        {
+            QuestUI q = questUIs[i];
+            if (q == null) continue;
+            if (q.titleText != null) candidates.Add(q.titleText.gameObject);
+            if (q.objectiveText != null) candidates.Add(q.objectiveText.gameObject);
+
+            // Hanya nonaktifkan objek QuestUI sendiri bila memang berupa elemen UI Canvas, bukan QuestManager
+            if (q.GetComponent<RectTransform>() != null && q.GetComponent<QuestManager>() == null)
+            {
+                candidates.Add(q.gameObject);
+            }
+        }
+
+        TryCollectNamedHudElement(candidates, "TitleText");
+        TryCollectNamedHudElement(candidates, "ObjectiveText");
+
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            GameObject go = candidates[i];
+            if (go != null && go.activeSelf && !hiddenQuestObjects.Contains(go))
+            {
+                go.SetActive(false);
+                hiddenQuestObjects.Add(go);
+            }
+        }
+    }
+
+    private static void TryCollectNamedHudElement(List<GameObject> targetList, string objectName)
+    {
+        GameObject nonDialogue = GameObject.Find("NonDialogue");
+        if (nonDialogue != null)
+        {
+            Transform child = nonDialogue.transform.Find(objectName);
+            if (child != null) targetList.Add(child.gameObject);
+        }
+
+        GameObject found = GameObject.Find(objectName);
+        if (found != null && found.GetComponent<RectTransform>() != null)
+        {
+            targetList.Add(found);
+        }
+    }
+
+    private void RestoreQuestUI()
+    {
+        for (int i = 0; i < hiddenQuestObjects.Count; i++)
+        {
+            if (hiddenQuestObjects[i] != null)
+            {
+                hiddenQuestObjects[i].SetActive(true);
+            }
+        }
+        hiddenQuestObjects.Clear();
+    }
+
+    private void ActivateChopCamera()
+    {
+        if (treeCamera == null) return;
+
+        if (!hasSavedTreeCamState)
+        {
+            savedTreeCamPriority = treeCamera.Priority;
+            savedTreeCamFOV = treeCamera.m_Lens.FieldOfView;
+            savedTreeCamFollow = treeCamera.Follow;
+            savedTreeCamLookAt = treeCamera.LookAt;
+            hasSavedTreeCamState = true;
+        }
+
+        if (lockConsistentChopCamera && playerTransform != null)
+        {
+            treeCamera.Follow = null;
+            treeCamera.LookAt = null;
+            treeCamera.transform.SetParent(null, true);
+            treeCamera.transform.localScale = Vector3.one;
+
+            Vector3 playerPos = playerTransform.position;
+            Vector3 toTree = currentTree != null
+                ? (currentTree.transform.position - playerPos)
+                : playerTransform.forward * choppingDistance;
+            toTree.y = 0f;
+            float treeDist = toTree.magnitude;
+            if (treeDist < 0.05f)
+            {
+                toTree = playerTransform.forward;
+                toTree.y = 0f;
+                treeDist = choppingDistance;
+            }
+            if (toTree.sqrMagnitude < 0.0001f) toTree = Vector3.forward;
+            toTree.Normalize();
+
+            // Tempatkan kamera di belakang bahu kanan berorientasi terhadap vektor player->pohon
+            // sehingga batang pohon di sisi kiri DAN Wirabaya beserta ayunan kapak sama-sama terlihat utuh.
+            Vector3 camFwd = (Quaternion.Euler(0f, chopCamShoulderAngle, 0f) * toTree).normalized;
+            Vector3 camRight = Vector3.Cross(Vector3.up, camFwd).normalized;
+
+            float clampedTreeDist = Mathf.Clamp(treeDist, 1.0f, 3.8f);
+            Vector3 subjectMid = playerPos + toTree * (clampedTreeDist * 0.35f);
+            float dynamicDistance = chopCamDistance + Mathf.Max(0f, clampedTreeDist - 1.2f) * 0.30f;
+
+            Vector3 lookTarget = subjectMid + camRight * chopCamLookRightOffset + Vector3.up * chopCamTargetElevation;
+            Vector3 desiredCamPos = subjectMid - camFwd * dynamicDistance + camRight * chopCamShoulderRightOffset + Vector3.up * chopCamCameraElevation;
+
+            if (Physics.Raycast(desiredCamPos + Vector3.up * 2f, Vector3.down, out RaycastHit groundHit, 4.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                Collider gCol = groundHit.collider;
+                bool isSubject = gCol != null && (gCol.transform.IsChildOf(playerTransform) || (currentTree != null && gCol.transform.IsChildOf(currentTree.transform)));
+                if (!isSubject)
+                {
+                    desiredCamPos.y = Mathf.Max(desiredCamPos.y, groundHit.point.y + 0.9f);
+                }
+            }
+
+            Vector3 camDir = desiredCamPos - lookTarget;
+            float camDist = camDir.magnitude;
+            if (camDist > 0.01f)
+            {
+                camDir /= camDist;
+                RaycastHit[] hits = Physics.SphereCastAll(lookTarget, 0.18f, camDir, camDist, ~0, QueryTriggerInteraction.Ignore);
+                float nearestDist = camDist;
+                for (int i = 0; i < hits.Length; i++)
+                {
+                    Collider col = hits[i].collider;
+                    if (col == null) continue;
+                    if (col.transform.IsChildOf(playerTransform)) continue;
+                    if (currentTree != null && col.transform.IsChildOf(currentTree.transform)) continue;
+                    if (hits[i].distance < nearestDist)
+                    {
+                        nearestDist = hits[i].distance;
+                    }
+                }
+                desiredCamPos = lookTarget + camDir * Mathf.Max(1.6f, nearestDist - 0.1f);
+            }
+
+            Quaternion chopRot = Quaternion.LookRotation((lookTarget - desiredCamPos).normalized, Vector3.up);
+            treeCamera.transform.position = desiredCamPos;
+            treeCamera.transform.rotation = chopRot;
+            treeCamera.m_Lens.FieldOfView = chopCameraFOV;
+
+            SyncFollowCameraToPose(chopRot, resetFollowState: true);
+        }
+
+        treeCamera.Priority = chopCameraPriority;
+        treeCamera.gameObject.SetActive(true);
+    }
+
+    private void RestoreChopCamera()
+    {
+        if (treeCamera == null || !hasSavedTreeCamState) return;
+
+        // Sinkronkan PlayerFollowCamera ke sudut ChopCamera sebelum dinonaktifkan, dan biarkan ChopCamera
+        // tetap berada di pose dunia saat ini agar blend keluar Cinemachine tidak menyapu ke posisi lokal lama.
+        SyncFollowCameraToPose(treeCamera.transform.rotation, resetFollowState: false);
+
+        treeCamera.Priority = savedTreeCamPriority;
+        treeCamera.m_Lens.FieldOfView = savedTreeCamFOV;
+        treeCamera.Follow = savedTreeCamFollow;
+        treeCamera.LookAt = savedTreeCamLookAt;
+        treeCamera.gameObject.SetActive(false);
+        hasSavedTreeCamState = false;
+    }
+
+    private void SyncFollowCameraToPose(Quaternion cameraRotation, bool resetFollowState)
+    {
+        Vector3 euler = cameraRotation.eulerAngles;
+        float pitch = euler.x > 180f ? euler.x - 360f : euler.x;
+        float yaw = euler.y;
+
+        if (playerTransform != null)
+        {
+            var tpc = playerTransform.GetComponent<StarterAssets.ThirdPersonController>();
+            if (tpc != null)
+            {
+                tpc.SetCameraTargetAngles(yaw, pitch);
+            }
+        }
+
+        if (!resetFollowState) return;
+
+        CinemachineVirtualCameraBase[] allVcams = FindObjectsByType<CinemachineVirtualCameraBase>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (int i = 0; i < allVcams.Length; i++)
+        {
+            if (allVcams[i] != null && allVcams[i] != treeCamera)
+            {
+                allVcams[i].PreviousStateIsValid = false;
+            }
+        }
+    }
+
     private void MinigameWin()
     {
-        isPlaying = false;
-        isStriking = false;
-        if (minigameUI != null) minigameUI.SetActive(false);
-        if (treeCamera != null) treeCamera.gameObject.SetActive(false);
-        if (walkCoroutine != null) StopCoroutine(walkCoroutine);
-        
-        // Panggil animasi berhenti dan bersihkan sisa trigger
-        if (playerAnimator != null)
-        {
-            if (!string.IsNullOrEmpty(chopStrikeTrigger)) playerAnimator.ResetTrigger(chopStrikeTrigger);
-            if (!string.IsNullOrEmpty(startChoppingTrigger)) playerAnimator.ResetTrigger(startChoppingTrigger);
-            if (!string.IsNullOrEmpty(stopChoppingTrigger)) playerAnimator.SetTrigger(stopChoppingTrigger);
-        }
-
-        // Buka kunci pergerakan
-        if (playerMovement != null) playerMovement.enabled = true;
-        // FIX B: Lepas DisableMovement agar WeightAnimationScript kembali normal
-        SetTpcDisableMovement(playerMovement, false);
+        CuttableTree completedTree = currentTree;
+        CleanupMinigameSession(stopCameraShake: false);
 
         // Picu animasi jatuh dan dissolve
-        if (currentTree != null)
+        if (completedTree != null)
         {
-            currentTree.TriggerFallAndDissolve(playerTransform);
-            currentTree.DisableInteraction(); // Matikan interaksi agar teks tidak muncul lagi
+            completedTree.TriggerFallAndDissolve(playerTransform);
+            completedTree.DisableInteraction(); // Matikan interaksi agar teks tidak muncul lagi
         }
 
-        // Reset target tree agar bisa dipakai pohon lain
-        currentTree = null;
-        
         OnMinigameComplete?.Invoke();
     }
 
@@ -571,15 +1271,35 @@ public class TreeCuttingMinigame : MonoBehaviour
 
     private void QuitMinigame()
     {
+        CleanupMinigameSession(stopCameraShake: true);
+    }
+
+    private void CleanupMinigameSession(bool stopCameraShake)
+    {
         isPlaying = false;
         isStriking = false;
-        if (strikeCoroutine != null) StopCoroutine(strikeCoroutine);
-        if (walkCoroutine != null) StopCoroutine(walkCoroutine);
+        if (strikeCoroutine != null)
+        {
+            StopCoroutine(strikeCoroutine);
+            strikeCoroutine = null;
+        }
+        if (stopCameraShake && cameraShakeCoroutine != null)
+        {
+            StopCoroutine(cameraShakeCoroutine);
+            cameraShakeCoroutine = null;
+        }
+        if (walkCoroutine != null)
+        {
+            StopCoroutine(walkCoroutine);
+            walkCoroutine = null;
+        }
 
+        RestoreUiAndCameraState();
+        RestoreQuestUI();
         if (minigameUI != null) minigameUI.SetActive(false);
-        if (treeCamera != null) treeCamera.gameObject.SetActive(false);
-        
-        // Bersihkan sisa trigger
+        RestoreChopCamera();
+
+        // Panggil animasi berhenti dan bersihkan sisa trigger
         if (playerAnimator != null)
         {
             if (!string.IsNullOrEmpty(chopStrikeTrigger)) playerAnimator.ResetTrigger(chopStrikeTrigger);
@@ -590,14 +1310,27 @@ public class TreeCuttingMinigame : MonoBehaviour
         if (playerMovement != null) playerMovement.enabled = true;
         // FIX B: Lepas DisableMovement agar WeightAnimationScript kembali normal
         SetTpcDisableMovement(playerMovement, false);
+
+        if (suspendedHandItemDuringChop && playerTransform != null)
+        {
+            var pc = playerTransform.GetComponent<PlayerControl>();
+            var itemCtrl = playerTransform.GetComponent<PlayerItemController>();
+            if (itemCtrl != null && itemCtrl.currentAmount > 0)
+            {
+                if (pc != null && pc.IsAxeWeaponEquipped()) pc.ForceSheathImmediate();
+                itemCtrl.SuspendHandVisualForTool(false);
+            }
+        }
+        suspendedHandItemDuringChop = false;
+
         currentTree = null;
     }
 
     private void RandomizeTargetPosition()
     {
-        float maxLimit = isVertical ? 
-            (minigameBar.rect.height / 2f) - (targetArea.rect.height / 2f) : 
-            (minigameBar.rect.width / 2f) - (targetArea.rect.width / 2f);
+        if (minigameBar == null || targetArea == null) return;
+
+        float maxLimit = GetTravelMaxLimit(targetArea);
         float minLimit = -maxLimit;
         
         float randomPos = Random.Range(minLimit, maxLimit);

@@ -23,6 +23,10 @@ public class DroppedItem : MonoBehaviour
     [Header("Physics & Ground Detection")]
     public LayerMask groundLayer = ~0;
 
+    [Header("Interaction Mode")]
+    [Tooltip("Jika true, item TIDAK disedot otomatis. Player harus menekan tombol interaksi [F] untuk mengambil.")]
+    public bool requireInteractToPickup = false;
+
     [Header("Events (Optional)")]
     [Tooltip("Event yang akan terpanggil tepat saat item ini disedot dan masuk ke kantong pemain. Berguna jika item spesifik ditaruh di map.")]
     public UnityEvent onPickup;
@@ -48,17 +52,20 @@ public class DroppedItem : MonoBehaviour
         rb.isKinematic = true;
         rb.constraints = RigidbodyConstraints.FreezeRotation;
 
-        // Buat SphereCollider otomatis khusus untuk mendeteksi area pickup
-        SphereCollider triggerCol = gameObject.AddComponent<SphereCollider>();
-        triggerCol.isTrigger = true;
-        if (itemData != null) 
+        // Buat SphereCollider otomatis hanya untuk mode auto-pickup
+        if (!requireInteractToPickup)
         {
-            // Menyesuaikan radius dengan skala objek agar tidak mengecil jika objeknya di-scale down
-            float maxScale = Mathf.Max(transform.lossyScale.x, Mathf.Max(transform.lossyScale.y, transform.lossyScale.z));
-            triggerCol.radius = maxScale > 0 ? itemData.pickupRadius / maxScale : itemData.pickupRadius;
+            SphereCollider triggerCol = gameObject.AddComponent<SphereCollider>();
+            triggerCol.isTrigger = true;
+            if (itemData != null)
+            {
+                // Menyesuaikan radius dengan skala objek agar tidak mengecil jika objeknya di-scale down
+                float maxScale = Mathf.Max(transform.lossyScale.x, Mathf.Max(transform.lossyScale.y, transform.lossyScale.z));
+                triggerCol.radius = maxScale > 0 ? itemData.pickupRadius / maxScale : itemData.pickupRadius;
+            }
         }
 
-        // Ubah BoxCollider menjadi trigger sesuai permintaan agar tidak ada tabrakan sama sekali
+        // Pastikan BoxCollider tetap trigger agar tidak menghalangi langkah karakter, sambil tetap terbaca raycast/trigger Interact
         BoxCollider boxCol = GetComponent<BoxCollider>();
         if (boxCol != null)
         {
@@ -207,26 +214,67 @@ public class DroppedItem : MonoBehaviour
 
     private void OnTriggerStay(Collider other)
     {
-        if (!canPickup || isBeingSucked) return;
+        if (requireInteractToPickup || !canPickup || isBeingSucked) return;
 
         if (other.CompareTag("Player"))
         {
-            PlayerControl playerControl = other.GetComponent<PlayerControl>();
-            
-            // Syarat ambil item: Jika sudah punya pedang, pedang harus disarungkan (sheathed)
-            if (playerControl != null && playerControl.hasSwordEquipped && !playerControl.isSwordSheathed)
-            {
-                return; // Gagal mengambil karena masih pegang pedang di tangan
-            }
+            TryCollectByPlayerObject(other.gameObject, showFullHandPrompt: true);
+        }
+    }
 
-            PlayerItemController itemController = other.GetComponent<PlayerItemController>();
-            if (itemController != null)
+    /// <summary>
+    /// Dipanggil oleh InteractObject (tekan F) ketika item memakai mode interact manual.
+    /// </summary>
+    public void TryInteractPickup()
+    {
+        if (isBeingSucked || hasBeenPickedUp || itemData == null) return;
+
+        GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+        if (playerObj == null)
+        {
+            var foundPic = FindFirstObjectByType<PlayerItemController>();
+            if (foundPic != null) playerObj = foundPic.gameObject;
+        }
+        if (playerObj == null) return;
+
+        TryCollectByPlayerObject(playerObj, showFullHandPrompt: true);
+    }
+
+    private void TryCollectByPlayerObject(GameObject playerObj, bool showFullHandPrompt)
+    {
+        if (!isPlayerDrop && itemData != null && itemData.questObjectiveId == "obj_AmbilKapak"
+            && QuestManager.Instance != null && QuestManager.Instance.IsObjectiveActive("obj_BicaraNenek1"))
+        {
+            if (showFullHandPrompt)
             {
-                // Cek apakah pemain bisa mengambil item ini
-                if (itemController.CanPickup(itemData, amount))
-                {
-                    StartSuckAnimation(other.transform, itemController);
-                }
+                PlayerInteraction.ShowExternalPrompt("Bicara dengan Nenek di dalam rumah terlebih dahulu!", 2.2f);
+            }
+            return;
+        }
+
+        PlayerControl playerControl = playerObj.GetComponent<PlayerControl>();
+
+        // Syarat ambil item: Jika sudah punya pedang non-kapak, senjata harus disarungkan dulu.
+        // Untuk kapak, PlayerItemController akan menyimpannya otomatis saat item diambil.
+        if (playerControl != null && playerControl.hasSwordEquipped && !playerControl.isSwordSheathed && !playerControl.IsAxeWeaponEquipped())
+        {
+            if (showFullHandPrompt)
+            {
+                PlayerInteraction.ShowExternalPrompt("Sarungkan senjata dulu sebelum mengambil item!");
+            }
+            return;
+        }
+
+        PlayerItemController itemController = playerObj.GetComponent<PlayerItemController>();
+        if (itemController != null)
+        {
+            if (itemController.CanPickup(itemData, amount))
+            {
+                StartSuckAnimation(playerObj.transform, itemController);
+            }
+            else if (showFullHandPrompt && itemController.currentItem != null && itemController.currentItem != itemData)
+            {
+                PlayerInteraction.ShowExternalPrompt($"Tangan penuh {itemController.currentItem.itemName}! Tekan [Q] untuk melepas dulu");
             }
         }
     }

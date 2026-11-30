@@ -18,6 +18,37 @@ public class PlayerInteraction : MonoBehaviour
     private ParkourController parkourController;
     private StarterAssets.ThirdPersonController thirdPersonController;
 
+    private static PlayerInteraction activeInstance;
+    private string externalPromptMessage;
+    private float externalPromptTimer;
+
+    public static void ShowExternalPrompt(string message, float duration = 0.25f)
+    {
+        if (activeInstance == null || string.IsNullOrEmpty(message)) return;
+        activeInstance.externalPromptMessage = message;
+        activeInstance.externalPromptTimer = Mathf.Max(activeInstance.externalPromptTimer, duration);
+    }
+
+    public static void ClearInteractTarget(InteractObject target)
+    {
+        if (activeInstance == null || target == null) return;
+        if (activeInstance.triggerInteractable == target) activeInstance.triggerInteractable = null;
+        if (activeInstance.currentInteractable == target) activeInstance.currentInteractable = null;
+        if (activeInstance.interactionText != null && activeInstance.triggerInteractable == null && activeInstance.currentInteractable == null)
+        {
+            activeInstance.interactionText.SetActive(false);
+        }
+    }
+
+    private void Awake()
+    {
+        activeInstance = this;
+        if (interactionText != null)
+        {
+            interactionText.SetActive(false);
+        }
+    }
+
     private void Start()
     {
         if (playerCamera == null)
@@ -37,6 +68,16 @@ public class PlayerInteraction : MonoBehaviour
 
     private void Update()
     {
+        if (CutsceneLock.IsPlaying)
+        {
+            currentInteractable = null;
+            triggerInteractable = null;
+            externalPromptMessage = null;
+            externalPromptTimer = 0f;
+            if (interactionText != null) interactionText.SetActive(false);
+            return;
+        }
+
         // Sembunyikan teks interaksi secara paksa jika pemain sedang sibuk (Parkour, Takedown, atau Dialog)
         bool isBusy = false;
         if (parkourController != null && parkourController.InAction) isBusy = true;
@@ -63,35 +104,58 @@ public class PlayerInteraction : MonoBehaviour
     {
         InteractObject foundInteractable = null;
 
-        // 1. Prioritas Pertama: Raycast (Bidikan langsung untuk objek yang !useAreaTrigger)
+        // 1. Prioritas Pertama: Raycast (Bidikan langsung untuk objek yang !useAreaTrigger atau allowBothRaycastAndTrigger)
         Ray ray = playerCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
         if (Physics.Raycast(ray, out RaycastHit rayHit, interactionDistance, interactMask))
         {
             InteractObject interactable = rayHit.collider.GetComponent<InteractObject>();
-            if (interactable != null && !interactable.useAreaTrigger)
+            if (interactable != null && (!interactable.useAreaTrigger || (interactable.allowBothRaycastAndTrigger && rayHit.distance <= 3.5f)))
             {
                 foundInteractable = interactable;
             }
         }
 
         // 21. Jika tidak ada yang dibidik, cek apakah Player sedang berdiri di dalam Trigger fisik (OnTriggerEnter)
+        if (triggerInteractable != null && !IsTriggerInteractableValid(triggerInteractable))
+        {
+            triggerInteractable = null;
+        }
         if (foundInteractable == null && triggerInteractable != null)
         {
             foundInteractable = triggerInteractable;
         }
 
+        // Pesan eksternal (misal tangan penuh [Q]) prioritas tampil sementara di atas prompt normal
+        if (externalPromptTimer > 0f && !string.IsNullOrEmpty(externalPromptMessage))
+        {
+            externalPromptTimer -= Time.deltaTime;
+            if (interactionText != null)
+            {
+                if (!interactionText.activeSelf) interactionText.SetActive(true);
+                TextMeshProUGUI textComponent = interactionText.GetComponent<TextMeshProUGUI>();
+                if (textComponent != null && textComponent.text != externalPromptMessage)
+                {
+                    textComponent.text = externalPromptMessage;
+                }
+            }
+            return;
+        }
+
         // Update UI
         if (foundInteractable != null)
         {
-            string newText = foundInteractable.GetInteractionText();
+            string newText = foundInteractable.GetInteractionText(thirdPersonController);
 
-            // Jika teks kosong (misal karena syarat quest tidak terpenuhi), sembunyikan UI!
+            // Jika teks kosong (misal karena syarat quest / kapak tidak terpenuhi), sembunyikan UI!
             if (string.IsNullOrEmpty(newText))
             {
                 if (currentInteractable != null)
                 {
                     ToggleOutline(currentInteractable, false);
                     currentInteractable = null;
+                }
+                if (interactionText != null && interactionText.activeSelf)
+                {
                     interactionText.SetActive(false);
                 }
             }
@@ -127,6 +191,23 @@ public class PlayerInteraction : MonoBehaviour
             {
                 ToggleOutline(currentInteractable, false);
                 currentInteractable = null;
+            }
+
+            if (externalPromptTimer > 0f && !string.IsNullOrEmpty(externalPromptMessage))
+            {
+                externalPromptTimer -= Time.deltaTime;
+                if (interactionText != null)
+                {
+                    if (!interactionText.activeSelf) interactionText.SetActive(true);
+                    TextMeshProUGUI textComponent = interactionText.GetComponent<TextMeshProUGUI>();
+                    if (textComponent != null && textComponent.text != externalPromptMessage)
+                    {
+                        textComponent.text = externalPromptMessage;
+                    }
+                }
+            }
+            else if (interactionText != null && interactionText.activeSelf)
+            {
                 interactionText.SetActive(false);
             }
         }
@@ -166,7 +247,7 @@ public class PlayerInteraction : MonoBehaviour
     {
         if (currentInteractable != null)
         {
-            currentInteractable.Interact();
+            currentInteractable.Interact(thirdPersonController);
         }
     }
 
@@ -197,6 +278,17 @@ public class PlayerInteraction : MonoBehaviour
     }
 
     // Dipanggil saat Player keluar dari Trigger tersebut
+    private bool IsTriggerInteractableValid(InteractObject io)
+    {
+        if (io == null || !io.enabled || !io.gameObject.activeInHierarchy) return false;
+        var cols = io.GetComponents<Collider>();
+        for (int i = 0; i < cols.Length; i++)
+        {
+            if (cols[i] != null && cols[i].enabled && cols[i].isTrigger) return true;
+        }
+        return false;
+    }
+
     private void OnTriggerExit(Collider other)
     {
         if (((1 << other.gameObject.layer) & interactMask) != 0)

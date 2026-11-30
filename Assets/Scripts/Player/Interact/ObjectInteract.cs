@@ -7,6 +7,8 @@ public class InteractObject : MonoBehaviour
     public string interactionText = "Interact";
     [Tooltip("Centang ini jika kamu ingin interaksi menggunakan sistem Area (tanpa dibidik). Biarkan kosong jika ingin dibidik pakai Raycast.")]
     public bool useAreaTrigger = false;
+    [Tooltip("Jika true, tetap bisa dideteksi lewat bidikan raycast dekat maupun trigger.")]
+    public bool allowBothRaycastAndTrigger = false;
     public UnityEvent onInteract;
 
     [Header("Story (Optional)")]
@@ -17,12 +19,20 @@ public class InteractObject : MonoBehaviour
     public int questAmount = 1;
 
     [Header("Lock Requirement (Opsional)")]
-    [Tooltip("Isi dengan ID objektif (misal obj_Campfire) agar objek/NPC ini HANYA BISA diinteract SETELAH objektif tersebut selesai.")]
+    [Tooltip("Isi dengan ID objektif (misal obj_Campfire) agar objek/NPC ini HANYA BISA diinteract SETELAH objektif tersebut selesai/mencapai progres.")]
     public string requireCompletedObjectiveId;
+    [Tooltip("Jika > 0, cukup progres requireCompletedObjectiveId mencapai nilai ini (tanpa menunggu selesai penuh). 0 = wajib selesai penuh.")]
+    public int requireMinObjectiveProgress = 0;
+    [Tooltip("Centang jika interaksi ini hanya muncul & bisa dilakukan saat player memegang kapak (otomatis aktif jika terkait CuttableTree).")]
+    public bool requireAxe = false;
 
     [Header("Minigame (Optional)")]
     public bool useMinigame;
     public bool disableQuestProgressUntilMinigameComplete = true;
+
+    private bool _cachedRequiresAxe;
+    private bool _hasEvaluatedAxeReq;
+    private StarterAssets.ThirdPersonController _cachedPlayerTpc;
 
     private void Awake()
     {             
@@ -36,30 +46,85 @@ public class InteractObject : MonoBehaviour
         }
     }
 
-    public string GetInteractionText()
+    private bool RequiresAxe()
+    {
+        if (requireAxe) return true;
+        if (!_hasEvaluatedAxeReq)
+        {
+            _hasEvaluatedAxeReq = true;
+            _cachedRequiresAxe = GetComponent<CuttableTree>() != null
+                || GetComponentInParent<CuttableTree>() != null
+                || HasCuttableTreePersistentTarget();
+        }
+        return _cachedRequiresAxe;
+    }
+
+    private bool HasCuttableTreePersistentTarget()
+    {
+        if (onInteract == null) return false;
+        int count = onInteract.GetPersistentEventCount();
+        for (int i = 0; i < count; i++)
+        {
+            if (onInteract.GetPersistentTarget(i) is CuttableTree)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public bool CanInteractNow(StarterAssets.ThirdPersonController playerTpc = null)
     {
         // Cek apakah interaksi ini dikunci oleh syarat objektif tertentu
         if (!string.IsNullOrEmpty(requireCompletedObjectiveId) && QuestManager.Instance != null)
         {
-            if (!QuestManager.Instance.HasCompletedObjective(requireCompletedObjectiveId))
+            if (!QuestManager.Instance.HasObjectiveProgress(requireCompletedObjectiveId, requireMinObjectiveProgress))
             {
-                return string.Empty; // Sembunyikan teks interact karena masih terkunci
+                return false;
             }
+        }
+
+        if (RequiresAxe())
+        {
+            if (playerTpc == null)
+            {
+                if (_cachedPlayerTpc == null)
+                {
+                    _cachedPlayerTpc = FindFirstObjectByType<StarterAssets.ThirdPersonController>();
+                }
+                playerTpc = _cachedPlayerTpc;
+            }
+
+            if (playerTpc == null || !playerTpc.HasAxeAccess())
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public string GetInteractionText() => GetInteractionText(null);
+
+    public string GetInteractionText(StarterAssets.ThirdPersonController playerTpc)
+    {
+        if (!CanInteractNow(playerTpc))
+        {
+            return string.Empty; // Sembunyikan teks interact & outline karena syarat belum terpenuhi
         }
 
         return interactionText;
     }
 
-    public void Interact()
+    public void Interact() => Interact(null);
+
+    public void Interact(StarterAssets.ThirdPersonController playerTpc)
     {
-        // Cek gembok
-        if (!string.IsNullOrEmpty(requireCompletedObjectiveId) && QuestManager.Instance != null)
+        // Cek gembok objektif & kapak
+        if (!CanInteractNow(playerTpc))
         {
-            if (!QuestManager.Instance.HasCompletedObjective(requireCompletedObjectiveId))
-            {
-                Debug.Log("Interaksi diblokir! Syarat objektif belum selesai.");
-                return;
-            }
+            Debug.Log("Interaksi diblokir! Syarat objektif/kapak belum terpenuhi.");
+            return;
         }
 
         Debug.Log("INTERACT: " + gameObject.name);

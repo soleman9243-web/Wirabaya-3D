@@ -884,7 +884,7 @@ namespace Wirabaya.UI
 
             if (isEscapePressed)
             {
-                if (!isMenuOpen && TreeCuttingMinigame.Instance != null && TreeCuttingMinigame.Instance.IsPlaying)
+                if (!isMenuOpen && (CutsceneLock.IsPlaying || (TreeCuttingMinigame.Instance != null && TreeCuttingMinigame.Instance.IsPlaying)))
                 {
                     return;
                 }
@@ -896,11 +896,16 @@ namespace Wirabaya.UI
         public void ToggleMenu()
         {
             if (isMenuOpen) CloseMenu();
-            else OpenMenu();
+            else
+            {
+                if (CutsceneLock.IsPlaying) return;
+                OpenMenu();
+            }
         }
 
         public void OpenMenu()
         {
+            if (CutsceneLock.IsPlaying) return;
             if (isTransitioning)
             {
                 if (menuAnimationCoroutine != null) StopCoroutine(menuAnimationCoroutine);
@@ -1473,18 +1478,25 @@ namespace Wirabaya.UI
 
         private void LoadSavedSettings()
         {
-            // Enforce default 100% (1.0f) volumes di awal untuk semua audio (Master, BGM, SFX)
+            // Enforce default 100% (1.0f) untuk Master/SFX, namun BGM lebih pelan agar tidak menenggelamkan SFX/dialog
             if (!PlayerPrefs.HasKey("Setting_Default100Initialized_v2"))
             {
                 PlayerPrefs.SetFloat(KEY_MASTER_VOL, 1f);
-                PlayerPrefs.SetFloat(KEY_BGM_VOL, 1f);
+                PlayerPrefs.SetFloat(KEY_BGM_VOL, 0.35f);
                 PlayerPrefs.SetFloat(KEY_SFX_VOL, 1f);
                 PlayerPrefs.SetInt("Setting_Default100Initialized_v2", 1);
+                PlayerPrefs.SetInt("Setting_BgmLowered_v3", 1);
+                PlayerPrefs.Save();
+            }
+            else if (!PlayerPrefs.HasKey("Setting_BgmLowered_v3"))
+            {
+                PlayerPrefs.SetFloat(KEY_BGM_VOL, 0.35f);
+                PlayerPrefs.SetInt("Setting_BgmLowered_v3", 1);
                 PlayerPrefs.Save();
             }
 
             float masterVol = PlayerPrefs.GetFloat(KEY_MASTER_VOL, 1f);
-            float bgmVol = PlayerPrefs.GetFloat(KEY_BGM_VOL, 1f);
+            float bgmVol = PlayerPrefs.GetFloat(KEY_BGM_VOL, 0.35f);
             float sfxVol = PlayerPrefs.GetFloat(KEY_SFX_VOL, 1f);
 
             float sensitivity = PlayerPrefs.GetFloat(KEY_SENSITIVITY, 50f);
