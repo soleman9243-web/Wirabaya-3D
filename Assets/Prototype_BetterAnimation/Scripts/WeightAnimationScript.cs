@@ -96,6 +96,11 @@ namespace StarterAssets.Prototype
         private int _hashLeftTurn;
         private int _hashRightTurn;
         private int _hashRunTurn180;
+        private int _hashTakedown;
+        private int _hashParry;
+        private int _hashDeath;
+        private bool _hasIsSprintingParam;
+        private bool _hasIsArmedRunningParam;
 
         // STATE TRACKING
         private float _previousYaw;
@@ -158,11 +163,73 @@ namespace StarterAssets.Prototype
             _hashLeftTurn = Animator.StringToHash(StateLeftTurn);
             _hashRightTurn = Animator.StringToHash(StateRightTurn);
             _hashRunTurn180 = Animator.StringToHash(StateRunningTurn180);
+            _hashTakedown = Animator.StringToHash("Player_Takedown");
+            _hashParry = Animator.StringToHash("PlayerParry");
+            _hashDeath = Animator.StringToHash("Death");
+
+            _hasIsSprintingParam = HasAnimatorParameter(_animIDIsSprinting);
+            _hasIsArmedRunningParam = HasAnimatorParameter(_animIDIsArmedRunning);
+        }
+
+        private bool HasAnimatorParameter(int paramHash)
+        {
+            if (_animator == null) return false;
+            var parameters = _animator.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (parameters[i].nameHash == paramHash) return true;
+            }
+            return false;
+        }
+
+        private bool TryCrossFadeV2(string stateName, float duration)
+        {
+            if (_animator == null || string.IsNullOrEmpty(stateName)) return false;
+            int fullHash = Animator.StringToHash(SubStateMachineName + "." + stateName);
+            if (!_animator.HasState(0, fullHash)) return false;
+            _animator.CrossFade(fullHash, duration, 0);
+            return true;
         }
 
         private void CrossFadeV2(string stateName, float duration)
         {
-            _animator.CrossFade(SubStateMachineName + "." + stateName, duration);
+            TryCrossFadeV2(stateName, duration);
+        }
+
+        /// <summary>
+        /// Membersihkan state V2 (Turn, RunToStop, RandomIdle, bool lari V2) saat aksi prioritas
+        /// tinggi seperti Takedown, Parry, atau Attack/Minigame sedang aktif.
+        /// </summary>
+        public void ResetForExternalAction()
+        {
+            _isTurnPlaying = false;
+            _turnTimer = 0f;
+            _isInRunToStop = false;
+            _isPostTurnBlend = false;
+            _postTurnBlendTimer = 0f;
+            _wasRunningRecently = false;
+            _wasRunningTimer = 0f;
+            _stopCooldownTimer = 0f;
+            _isIdle = false;
+            _idleTimer = 0f;
+            _isRandomIdlePlaying = false;
+            _lastIdleIndex = -1;
+            _previousYaw = transform.eulerAngles.y;
+
+            if (_isInV2Animation)
+            {
+                if (_tpc != null && !_tpc.IsInFinisher)
+                {
+                    _tpc.DisableMovement = false;
+                }
+                _isInV2Animation = false;
+            }
+
+            if (_animator != null)
+            {
+                if (_hasIsSprintingParam) _animator.SetBool(_animIDIsSprinting, false);
+                if (_hasIsArmedRunningParam) _animator.SetBool(_animIDIsArmedRunning, false);
+            }
         }
 
         /// <summary>
@@ -183,6 +250,25 @@ namespace StarterAssets.Prototype
         private void Update()
         {
             if (_animator == null) return;
+
+            AnimatorStateInfo stateInfo = _animator.GetCurrentAnimatorStateInfo(0);
+            AnimatorStateInfo nextStateInfo = _animator.GetNextAnimatorStateInfo(0);
+            bool isInProtectedActionState = stateInfo.shortNameHash == _hashTakedown
+                                         || nextStateInfo.shortNameHash == _hashTakedown
+                                         || stateInfo.shortNameHash == _hashParry
+                                         || nextStateInfo.shortNameHash == _hashParry
+                                         || stateInfo.shortNameHash == _hashDeath
+                                         || nextStateInfo.shortNameHash == _hashDeath;
+            bool isExternallyLocked = _tpc != null
+                                   && (_tpc.IsInFinisher
+                                       || !_tpc.HasControl
+                                       || (_tpc.DisableMovement && !_isInV2Animation));
+
+            if (isExternallyLocked || isInProtectedActionState)
+            {
+                ResetForExternalAction();
+                return;
+            }
 
             // ================================================================
             // POST-TURN BLEND: Putar kapsul bertahap setelah Turn 180 selesai.
@@ -224,9 +310,6 @@ namespace StarterAssets.Prototype
             bool isSprinting = _input.sprint && currentSpeed > 3.0f;
 
             // Cek state animator saat ini dan state tujuan (jika sedang transisi)
-            AnimatorStateInfo stateInfo = _animator.GetCurrentAnimatorStateInfo(0);
-            AnimatorStateInfo nextStateInfo = _animator.GetNextAnimatorStateInfo(0);
-
             bool currentlyInRunToStop = stateInfo.shortNameHash == _hashRunToStop || nextStateInfo.shortNameHash == _hashRunToStop;
             bool currentlyInTurn = stateInfo.shortNameHash == _hashLeftTurn 
                                 || stateInfo.shortNameHash == _hashRightTurn
@@ -365,13 +448,13 @@ namespace StarterAssets.Prototype
             // --- 1. SPRINT DETECTION ---
             // Lari biasa (hanya jika di darat dan TIDAK sedang melompat / memegang senjata)
             bool isSprintingNormal = !isJumpingOrAirborne && isSprinting && isMoving && !isHoldingSword;
-            _animator.SetBool(_animIDIsSprinting, isSprintingNormal);
+            if (_hasIsSprintingParam) _animator.SetBool(_animIDIsSprinting, isSprintingNormal);
 
             // --- 2. ARMED RUNNING DETECTION ---
             // Lari bawa pedang/kapak (hanya saat di darat agar animasi Jump/InAir tetap bisa diputar)
             // currentSpeed > 3.0f memastikan kalau JALAN (speed ~2.0), dia TIDAK trigger state ini.
             bool isArmedRunning = !isJumpingOrAirborne && isHoldingSword && isMoving && currentSpeed > 3.0f;
-            _animator.SetBool(_animIDIsArmedRunning, isArmedRunning);
+            if (_hasIsArmedRunningParam) _animator.SetBool(_animIDIsArmedRunning, isArmedRunning);
 
             // --- 3. ALL TURNS (IDLE TURN & 180 TURN) ---
             // Saat memegang pedang (Combat Mode) atau sedang di udara, matikan turn agar lompat & responsif!
@@ -511,10 +594,11 @@ namespace StarterAssets.Prototype
                     {
                         int index = PickRandomIdleIndex();
                         _lastIdleIndex = index;
-                        CrossFadeV2(randomIdleStates[index], idleCrossFadeDuration);
-                        _isRandomIdlePlaying = true;
-
-                        Debug.Log($"[AnimV2] Post-Walk Idle → {randomIdleStates[index]} (back to normal in {_nextIdleTime:F1}s)");
+                        if (TryCrossFadeV2(randomIdleStates[index], idleCrossFadeDuration))
+                        {
+                            _isRandomIdlePlaying = true;
+                            Debug.Log($"[AnimV2] Post-Walk Idle → {randomIdleStates[index]} (back to normal in {_nextIdleTime:F1}s)");
+                        }
                     }
                 }
 
@@ -562,10 +646,11 @@ namespace StarterAssets.Prototype
 
             int index = PickRandomIdleIndex();
             _lastIdleIndex = index;
-            CrossFadeV2(randomIdleStates[index], idleCrossFadeDuration);
-            _isRandomIdlePlaying = true;
-
-            Debug.Log($"[AnimV2] Post-Walk Idle → {randomIdleStates[index]} (back to normal in {_nextIdleTime:F1}s)");
+            if (TryCrossFadeV2(randomIdleStates[index], idleCrossFadeDuration))
+            {
+                _isRandomIdlePlaying = true;
+                Debug.Log($"[AnimV2] Post-Walk Idle → {randomIdleStates[index]} (back to normal in {_nextIdleTime:F1}s)");
+            }
         }
 
         /// <summary>

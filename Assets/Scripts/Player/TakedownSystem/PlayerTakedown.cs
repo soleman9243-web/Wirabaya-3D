@@ -55,9 +55,33 @@ public class PlayerTakedown : MonoBehaviour
             StartTakedown();
         }
     }
+    private bool _isTakingDown = false;
+    private bool _hadDisableMovementBeforeTakedown = false;
+    private Coroutine _takedownWatchdogRoutine;
+    private float _savedTopLayerWeight = 1f;
+    private float _savedCarryLayerWeight = 1f;
+    private bool _hasSavedLayerWeights = false;
+
     private void StartTakedown()
     {
+        if (_isTakingDown || currentTarget == null) return;
+
         currentTarget.ShowTakedownUI(false);
+
+        if (_takedownWatchdogRoutine != null)
+        {
+            StopCoroutine(_takedownWatchdogRoutine);
+            _takedownWatchdogRoutine = null;
+        }
+
+        _isTakingDown = true;
+
+        // Pastikan V2 locomotion (RunToStop, IdleTurn, Turn180, RandomIdle) berhenti bersih sebelum Takedown
+        var weightAnim = GetComponent<StarterAssets.Prototype.WeightAnimationScript>();
+        if (weightAnim != null)
+        {
+            weightAnim.ResetForExternalAction();
+        }
 
         // Sembunyikan UI persis seperti dialog
         if (DialogueManager.Instance != null && DialogueManager.Instance.uiElementsToHide != null)
@@ -68,25 +92,58 @@ public class PlayerTakedown : MonoBehaviour
             }
         }
 
-        controller.IsInFinisher = true;
+        if (controller != null)
+        {
+            _hadDisableMovementBeforeTakedown = controller.DisableMovement;
+            controller.IsInFinisher = true;
+            controller.DisableMovement = true;
+            controller.ResetLocomotionState();
+        }
 
-        characterController.enabled = false;
+        if (characterController != null) characterController.enabled = false;
 
-        transform.position =
-            currentTarget.TakedownPoint.position;
+        if (currentTarget.TakedownPoint != null)
+        {
+            transform.position = currentTarget.TakedownPoint.position;
+            transform.rotation = currentTarget.TakedownPoint.rotation;
+        }
 
-        transform.rotation =
-            currentTarget.TakedownPoint.rotation;
+        if (characterController != null) characterController.enabled = true;
 
-        characterController.enabled = true;
+        if (currentTarget.TakedownCamera != null)
+        {
+            currentTarget.TakedownCamera.gameObject.SetActive(true);
+        }
 
-        currentTarget.TakedownCamera.gameObject.SetActive(true);
+        if (playerAnimator != null)
+        {
+            int topLayerIndex = playerAnimator.GetLayerIndex("Top Layer");
+            int carryLayerIndex = playerAnimator.GetLayerIndex("CarryLayer");
+            if (topLayerIndex >= 0) _savedTopLayerWeight = playerAnimator.GetLayerWeight(topLayerIndex);
+            if (carryLayerIndex >= 0) _savedCarryLayerWeight = playerAnimator.GetLayerWeight(carryLayerIndex);
+            _hasSavedLayerWeights = true;
+            if (topLayerIndex >= 0) playerAnimator.SetLayerWeight(topLayerIndex, 0f);
+            if (carryLayerIndex >= 0) playerAnimator.SetLayerWeight(carryLayerIndex, 0f);
 
-        playerAnimator.SetTrigger("Takedown");
+            playerAnimator.ResetTrigger("Takedown");
+            playerAnimator.CrossFadeInFixedTime("Player_Takedown", 0.1f, 0, 0f);
+        }
 
-        LayeredSfxPlayer.Instance.PlayCombinedClip(takedownStartAudioClip, "TakedownStart", transform.position, audioVolume, 0.96f, 1.05f, 0.15f);
+        if (LayeredSfxPlayer.Instance != null)
+        {
+            LayeredSfxPlayer.Instance.PlayCombinedClip(takedownStartAudioClip, "TakedownStart", transform.position, audioVolume, 0.96f, 1.05f, 0.15f);
+        }
 
         currentTarget.OnTakedownStart();
+        _takedownWatchdogRoutine = StartCoroutine(TakedownWatchdogRoutine());
+    }
+
+    private void OnDisable()
+    {
+        if (_isTakingDown)
+        {
+            RestoreTakedownLocks();
+        }
     }
 
     private void FindTarget()
@@ -131,8 +188,87 @@ public class PlayerTakedown : MonoBehaviour
     }
     public void OnTakedownFinished()
     {
+        if (!_isTakingDown) return;
         //StartCoroutine(FinishTakedownRoutine());
         TakedownTest();
+    }
+
+    private IEnumerator TakedownWatchdogRoutine()
+    {
+        if (playerAnimator != null)
+        {
+            float waitEnter = 0f;
+            while (_isTakingDown && waitEnter < 0.75f)
+            {
+                AnimatorStateInfo curr = playerAnimator.GetCurrentAnimatorStateInfo(0);
+                if (curr.IsName("Player_Takedown") && !playerAnimator.IsInTransition(0))
+                {
+                    break;
+                }
+                waitEnter += Time.deltaTime;
+                yield return null;
+            }
+
+            float waitFinish = 0f;
+            while (_isTakingDown && waitFinish < 20f)
+            {
+                AnimatorStateInfo curr = playerAnimator.GetCurrentAnimatorStateInfo(0);
+                AnimatorStateInfo next = playerAnimator.GetNextAnimatorStateInfo(0);
+                bool stillPlaying = curr.IsName("Player_Takedown") || next.IsName("Player_Takedown");
+                if (!stillPlaying || (curr.IsName("Player_Takedown") && curr.normalizedTime >= 0.995f))
+                {
+                    break;
+                }
+                waitFinish += Time.deltaTime;
+                yield return null;
+            }
+        }
+        else
+        {
+            yield return new WaitForSecondsRealtime(2f);
+        }
+
+        // Beri 1 frame kesempatan untuk Animation Event FinishTakedown menembak lebih dulu
+        yield return null;
+
+        if (_isTakingDown)
+        {
+            Debug.LogWarning("[PlayerTakedown] Watchdog fallback menyelesaikan takedown karena Animation Event tidak terpanggil tepat waktu.");
+            TakedownTest();
+        }
+    }
+
+    private void RestoreTakedownLocks()
+    {
+        _isTakingDown = false;
+
+        if (_takedownWatchdogRoutine != null)
+        {
+            StopCoroutine(_takedownWatchdogRoutine);
+            _takedownWatchdogRoutine = null;
+        }
+
+        if (_hasSavedLayerWeights && playerAnimator != null)
+        {
+            int topLayerIndex = playerAnimator.GetLayerIndex("Top Layer");
+            int carryLayerIndex = playerAnimator.GetLayerIndex("CarryLayer");
+            if (topLayerIndex >= 0) playerAnimator.SetLayerWeight(topLayerIndex, _savedTopLayerWeight);
+            if (carryLayerIndex >= 0) playerAnimator.SetLayerWeight(carryLayerIndex, _savedCarryLayerWeight);
+            _hasSavedLayerWeights = false;
+        }
+
+        if (controller != null)
+        {
+            controller.IsInFinisher = false;
+            controller.DisableMovement = _hadDisableMovementBeforeTakedown;
+            _hadDisableMovementBeforeTakedown = false;
+        }
+
+        var weightAnim = GetComponent<StarterAssets.Prototype.WeightAnimationScript>();
+        if (weightAnim != null)
+        {
+            weightAnim.ResetForExternalAction();
+        }
     }
     private IEnumerator FinishTakedownRoutine()
     {
@@ -152,18 +288,24 @@ public class PlayerTakedown : MonoBehaviour
 
     public void TakedownTest()
     {
-        LayeredSfxPlayer.Instance.PlayCombinedClip(
-            takedownImpactAudioClip,
-            "TakedownImpact",
-            currentTarget != null ? currentTarget.transform.position : transform.position,
-            audioVolume,
-            0.94f,
-            1.04f,
-            0.2f);
+        if (LayeredSfxPlayer.Instance != null)
+        {
+            LayeredSfxPlayer.Instance.PlayCombinedClip(
+                takedownImpactAudioClip,
+                "TakedownImpact",
+                currentTarget != null ? currentTarget.transform.position : transform.position,
+                audioVolume,
+                0.94f,
+                1.04f,
+                0.2f);
+        }
 
         if (currentTarget != null)
         {
-            currentTarget.TakedownCamera.gameObject.SetActive(false);
+            if (currentTarget.TakedownCamera != null)
+            {
+                currentTarget.TakedownCamera.gameObject.SetActive(false);
+            }
 
             if (QuestManager.Instance != null && !string.IsNullOrEmpty(takedownObjectiveId) && QuestManager.Instance.IsObjectiveActive(takedownObjectiveId))
             {
@@ -172,6 +314,7 @@ public class PlayerTakedown : MonoBehaviour
 
             // Panggil Die() agar musuh mati, kehitung quest, dan badannya hilang setelah beberapa detik
             currentTarget.Die();
+            currentTarget = null;
         }
 
         // Kembalikan UI
@@ -183,6 +326,6 @@ public class PlayerTakedown : MonoBehaviour
             }
         }
 
-        controller.IsInFinisher = false;
+        RestoreTakedownLocks();
     }
 }

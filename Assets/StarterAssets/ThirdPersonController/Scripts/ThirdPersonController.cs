@@ -1858,6 +1858,28 @@ namespace StarterAssets
             _verticalVelocity = -2f;
         }
 
+        /// <summary>
+        /// Mereset kecepatan gerak dan parameter locomotion Animator ke 0 agar animasi
+        /// aksi prioritas (seperti Takedown) tidak kembali memutar animasi lari/jalan.
+        /// </summary>
+        public void ResetLocomotionState()
+        {
+            _speed = 0f;
+            _animationBlend = 0f;
+            _currentTurnValue = 0f;
+            _rotationVelocity = 0f;
+
+            if (_hasAnimator && _animator != null)
+            {
+                _animator.SetFloat(_animIDSpeed, 0f);
+                _animator.SetFloat(_animIDMotionSpeed, 0f);
+                _animator.SetFloat(_animIDTurn, 0f);
+                _animator.SetBool(_animIDJump, false);
+                _animator.SetBool(_animIDFreeFall, false);
+                _animator.SetBool(_animIDGrounded, Grounded);
+            }
+        }
+
         // ===== FUNGSI UNTUK MENGATUR KONTROL SAAT PARKOUR =====
 
         public void SetControl(bool hasControl)
@@ -1925,7 +1947,7 @@ namespace StarterAssets
                 return;
             }
 
-            if (_hasAnimator && _input != null && _input.move == Vector2.zero && _speed < 0.1f)
+            if (!IsInFinisher && _hasAnimator && _input != null && _input.move == Vector2.zero && _speed < 0.1f)
             {
                 // Terapkan rotasi murni dari animasi (Root Motion) saat diam/Idle Turn
                 // Ini menjamin rotasi karakter 100% bergerak pas & bersamaan dengan langkah kaki animasi Mixamo!

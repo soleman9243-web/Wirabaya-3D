@@ -135,12 +135,16 @@ namespace Unity.FantasyKingdom
 
             if (enableFootIK)
             {
-                // Cek grounded
+                // Cek grounded & nonaktifkan selama finisher / animasi penuh
                 bool isGrounded = true;
+                bool isBusy = false;
                 if (thirdPersonController != null)
+                {
                     isGrounded = thirdPersonController.Grounded;
+                    isBusy = thirdPersonController.IsInFinisher || thirdPersonController.DisableMovement || !thirdPersonController.HasControl;
+                }
 
-                if (isGrounded)
+                if (isGrounded && !isBusy)
                 {
                     // Ambil kecepatan dari Animator parameter "Speed"
                     float animSpeed = animator.GetFloat(speedParamHash);
