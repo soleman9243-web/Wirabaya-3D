@@ -84,10 +84,7 @@ public class PlayerTakedown : MonoBehaviour
 
         playerAnimator.SetTrigger("Takedown");
 
-        if (audioSource != null && takedownStartAudioClip != null)
-        {
-            audioSource.PlayOneShot(takedownStartAudioClip, audioVolume);
-        }
+        LayeredSfxPlayer.Instance.PlayCombinedClip(takedownStartAudioClip, "TakedownStart", transform.position, audioVolume, 0.96f, 1.05f, 0.15f);
 
         currentTarget.OnTakedownStart();
     }
@@ -155,6 +152,15 @@ public class PlayerTakedown : MonoBehaviour
 
     public void TakedownTest()
     {
+        LayeredSfxPlayer.Instance.PlayCombinedClip(
+            takedownImpactAudioClip,
+            "TakedownImpact",
+            currentTarget != null ? currentTarget.transform.position : transform.position,
+            audioVolume,
+            0.94f,
+            1.04f,
+            0.2f);
+
         if (currentTarget != null)
         {
             currentTarget.TakedownCamera.gameObject.SetActive(false);

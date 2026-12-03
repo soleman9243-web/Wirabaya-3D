@@ -928,13 +928,14 @@ namespace StarterAssets
 
                     }
 
-                    if (JumpAudioClip != null)
-
-                    {
-
-                        AudioSource.PlayClipAtPoint(JumpAudioClip, transform.TransformPoint(_controller.center), FootstepAudioVolume);
-
-                    }
+                    global::LayeredSfxPlayer.Instance.PlayCombinedClip(
+                        JumpAudioClip,
+                        "PlayerJump",
+                        transform.TransformPoint(_controller.center),
+                        FootstepAudioVolume,
+                        0.93f,
+                        1.07f,
+                        0.2f);
 
                 }
 
@@ -1768,11 +1769,15 @@ namespace StarterAssets
         {
 
             if (animationEvent.animatorClipInfo.weight > 0.5f)
-
             {
-
-                AudioSource.PlayClipAtPoint(LandingAudioClip, transform.TransformPoint(_controller.center), FootstepAudioVolume);
-
+                global::LayeredSfxPlayer.Instance.PlayCombinedClip(
+                    LandingAudioClip,
+                    "PlayerLand",
+                    transform.TransformPoint(_controller.center),
+                    FootstepAudioVolume,
+                    0.94f,
+                    1.06f,
+                    0.25f);
             }
 
         }

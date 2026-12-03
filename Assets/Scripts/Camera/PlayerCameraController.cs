@@ -213,10 +213,14 @@ namespace Unity.FantasyKingdom
         {
             if (isSprinting && !_wasSprinting)
             {
-                if (audioSource != null && sprintAudioClip != null)
-                {
-                    audioSource.PlayOneShot(sprintAudioClip, sprintAudioVolume);
-                }
+                global::LayeredSfxPlayer.Instance.PlayCombinedClip(
+                    sprintAudioClip,
+                    "SprintWhoosh",
+                    transform.position,
+                    sprintAudioVolume,
+                    0.95f,
+                    1.08f,
+                    0.1f);
             }
         }
 

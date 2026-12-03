@@ -113,6 +113,7 @@ public class DialogueManager : MonoBehaviour
 
     public void StartDialogue(DialogueData data, Action onComplete, CinemachineVirtualCameraBase npcCam, CinemachineVirtualCameraBase playerCam, CinemachineVirtualCameraBase choiceCam, Animator npcAnim, Transform npcTransform = null, List<int> savedPath = null, Action<List<int>> onStateChanged = null, bool rotateNPC = true)
     {
+        if (ChapterBannerUI.Instance != null) ChapterBannerUI.Instance.HideImmediate();
         currentDialogue = data;
         onDialogueComplete = onComplete;
         currentNPCCam = npcCam;
@@ -335,50 +336,55 @@ public class DialogueManager : MonoBehaviour
         }
     }
 
+    public bool IsDialogueActive => subtitlePanel != null && subtitlePanel.activeSelf;
+    public bool IsShowingChoices => isShowingChoices;
+
     private void Update()
     {
-        if (!subtitlePanel.activeSelf) return;
+        if (!IsDialogueActive) return;
 
         if (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
         {
-            DialogueNode node = currentBranch[currentNodeIndex];
-            if (node == null) return; // Mencegah error jika node null
+            AdvanceOrSkipDialogue();
+        }
+    }
 
-            if (isTyping)
+    public void AdvanceOrSkipDialogue()
+    {
+        if (!IsDialogueActive || currentBranch == null || currentNodeIndex < 0 || currentNodeIndex >= currentBranch.Count) return;
+
+        DialogueNode node = currentBranch[currentNodeIndex];
+        if (node == null) return;
+
+        if (isTyping)
+        {
+            if (typingCoroutine != null) StopCoroutine(typingCoroutine);
+            dialogueText.text = node.dialogueText;
+            isTyping = false;
+
+            if (!node.hasChoices)
             {
-                // Skip typing
-                StopCoroutine(typingCoroutine);
-                dialogueText.text = node.dialogueText;
-                isTyping = false;
-                
-                if (!node.hasChoices)
-                {
-                    SetTalkingAnimation("None");
-                }
-                else
-                {
-                    ShowChoices(node);
-                }
+                SetTalkingAnimation("None");
             }
             else
             {
-                // Advance to next if linear
-                if (!node.hasChoices)
-                {
-                    if (node.endDialogueAfterThis)
-                    {
-                        EndDialogue();
-                    }
-                    else if (node.jumpToNode)
-                    {
-                        PlayNode(node.nextNodeId);
-                    }
-                    else
-                    {
-                        currentNodeIndex++;
-                        PlayNode(currentNodeIndex);
-                    }
-                }
+                ShowChoices(node);
+            }
+        }
+        else if (!node.hasChoices)
+        {
+            if (node.endDialogueAfterThis)
+            {
+                EndDialogue();
+            }
+            else if (node.jumpToNode)
+            {
+                PlayNode(node.nextNodeId);
+            }
+            else
+            {
+                currentNodeIndex++;
+                PlayNode(currentNodeIndex);
             }
         }
     }
@@ -470,6 +476,18 @@ public class DialogueManager : MonoBehaviour
                         fader.bgImage = bgImage;
                     }
                     // ------------------------------------------------
+                }
+            }
+        }
+
+        if (choiceContainers != null)
+        {
+            Canvas.ForceUpdateCanvases();
+            foreach (var container in choiceContainers)
+            {
+                if (container is RectTransform crt)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(crt);
                 }
             }
         }
@@ -618,6 +636,8 @@ public class ButtonHoverFade : MonoBehaviour, IPointerEnterHandler, IPointerExit
 {
     public Image bgImage;
     public float fadeSpeed = 10f; // Kecepatan transisi fade
+    public float restingAlpha = 0.65f;
+    public float hoverAlpha = 0.96f;
 
     private Coroutine fadeCoroutine;
 
@@ -625,11 +645,11 @@ public class ButtonHoverFade : MonoBehaviour, IPointerEnterHandler, IPointerExit
     {
         if (bgImage == null) bgImage = GetComponent<Image>();
         
-        // Pastikan di awal alpha-nya 0 (transparan)
+        // Mulai dengan latar gelap semi-transparan agar pilihan terbaca jelas sebelum di-hover
         if (bgImage != null)
         {
             Color c = bgImage.color;
-            c.a = 0f;
+            c.a = restingAlpha;
             bgImage.color = c;
         }
     }
@@ -637,13 +657,13 @@ public class ButtonHoverFade : MonoBehaviour, IPointerEnterHandler, IPointerExit
     public void OnPointerEnter(PointerEventData eventData)
     {
         if (fadeCoroutine != null) StopCoroutine(fadeCoroutine);
-        fadeCoroutine = StartCoroutine(FadeTo(1f));
+        fadeCoroutine = StartCoroutine(FadeTo(hoverAlpha));
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
         if (fadeCoroutine != null) StopCoroutine(fadeCoroutine);
-        fadeCoroutine = StartCoroutine(FadeTo(0f));
+        fadeCoroutine = StartCoroutine(FadeTo(restingAlpha));
     }
 
     private IEnumerator FadeTo(float targetAlpha)

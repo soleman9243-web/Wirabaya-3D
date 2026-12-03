@@ -41,6 +41,12 @@ public class GameSceneManager : MonoBehaviour
             return;
         }
 
+        if (!Application.CanStreamedLevelBeLoaded(sceneName))
+        {
+            Debug.LogWarning($"GameSceneManager: Scene '{sceneName}' tidak terdaftar di Build Settings; transisi dibatalkan.");
+            return;
+        }
+
         if (isTransitioning)
         {
             Debug.LogWarning("GameSceneManager: Transisi scene sedang berjalan, abaikan request baru.");
@@ -68,6 +74,11 @@ public class GameSceneManager : MonoBehaviour
 
         // 2. Mulai async loading SAAT LAYAR SUDAH GELAP — player nggak sadar loading!
         AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(sceneName);
+        if (asyncLoad == null)
+        {
+            isTransitioning = false;
+            yield break;
+        }
         asyncLoad.allowSceneActivation = false;
 
         // 3. Tunggu sampai loading hampir selesai (progress 0.9 = siap diaktifkan)

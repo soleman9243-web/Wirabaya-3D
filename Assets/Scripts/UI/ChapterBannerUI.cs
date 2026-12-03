@@ -57,6 +57,8 @@ public class ChapterBannerUI : MonoBehaviour
 
     public void HideImmediate()
     {
+        StopAllCoroutines();
+        showRoutine = null;
         if (canvasGroup != null)
         {
             canvasGroup.alpha = 0f;
@@ -89,6 +91,7 @@ public class ChapterBannerUI : MonoBehaviour
         }
 
         if (showRoutine != null) StopCoroutine(showRoutine);
+        StopAllCoroutines();
         showRoutine = StartCoroutine(ShowSequenceRoutine());
     }
 
@@ -106,10 +109,7 @@ public class ChapterBannerUI : MonoBehaviour
 
     private IEnumerator ShowSequenceRoutine()
     {
-        if (audioSource != null && notifyClip != null)
-        {
-            audioSource.PlayOneShot(notifyClip);
-        }
+        LayeredSfxPlayer.Instance.PlayCombinedClip(notifyClip, "UINotify", null, 0.85f, 0.98f, 1.03f, 0f, ignoreListenerPause: true);
 
         if (canvasGroup == null) yield break;
 
@@ -171,21 +171,23 @@ public class ChapterBannerUI : MonoBehaviour
 
     private IEnumerator CompileAksaraToLatinRoutine()
     {
-        if (chapterTitleText == null || string.IsNullOrEmpty(activeLatinTitle)) yield break;
+        string latin = activeLatinTitle;
+        string aksara = activeAksaraTitle;
+        if (chapterTitleText == null || string.IsNullOrEmpty(latin)) yield break;
 
-        int targetLen = activeLatinTitle.Length;
+        int targetLen = latin.Length;
         char[] currentChars = new char[targetLen];
         string hexHighlight = ColorUtility.ToHtmlStringRGB(compileHighlightColor);
 
         for (int i = 0; i < targetLen; i++)
         {
-            if (activeLatinTitle[i] == ' ')
+            if (latin[i] == ' ')
             {
                 currentChars[i] = ' ';
             }
-            else if (!string.IsNullOrEmpty(activeAksaraTitle) && i < activeAksaraTitle.Length && activeAksaraTitle[i] != ' ')
+            else if (!string.IsNullOrEmpty(aksara) && i < aksara.Length && aksara[i] != ' ')
             {
-                currentChars[i] = activeAksaraTitle[i];
+                currentChars[i] = aksara[i];
             }
             else
             {
@@ -197,7 +199,7 @@ public class ChapterBannerUI : MonoBehaviour
 
         for (int i = 0; i < targetLen; i++)
         {
-            if (activeLatinTitle[i] == ' ')
+            if (latin[i] == ' ')
             {
                 currentChars[i] = ' ';
                 continue;
@@ -222,7 +224,7 @@ public class ChapterBannerUI : MonoBehaviour
                 yield return new WaitForSeconds(compileStepInterval);
             }
 
-            currentChars[i] = activeLatinTitle[i];
+            currentChars[i] = latin[i];
             chapterTitleText.text = new string(currentChars);
             if (audioSource != null && decodeTickClip != null)
             {
@@ -230,6 +232,6 @@ public class ChapterBannerUI : MonoBehaviour
             }
         }
 
-        chapterTitleText.text = activeLatinTitle;
+        chapterTitleText.text = latin;
     }
 }

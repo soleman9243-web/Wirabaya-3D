@@ -63,9 +63,10 @@ public class CampfireDamageZone : MonoBehaviour
                 nextDamageTime = Time.time + damageInterval;
                 cachedPlayerStatus.TakeDamage(damagePerTick);
 
-                if (audioSource != null && burnClip != null)
+                // Kombinasi burst api singkat via voice pool (tidak menumpuk loop 8 detik bertubi-tubi)
+                if (!LayeredSfxPlayer.Instance.PlayCue("CampfireBurn", transform.position, 0.85f) && audioSource != null && burnClip != null)
                 {
-                    audioSource.PlayOneShot(burnClip);
+                    audioSource.PlayOneShot(burnClip, 0.55f);
                 }
 
                 if (!string.IsNullOrEmpty(burnWarningText))

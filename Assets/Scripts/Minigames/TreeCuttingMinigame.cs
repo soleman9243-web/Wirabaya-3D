@@ -653,6 +653,7 @@ public class TreeCuttingMinigame : MonoBehaviour
             // SUKSES MENEBANG (Dapatkan impact, efek partikel, dan lanjut progress)
             currentTree.currentHits++;
             UpdateTreeVisuals();
+            LayeredSfxPlayer.Instance.PlayCue("TreeChopHit", currentTree != null ? currentTree.transform.position : transform.position);
 
             // Efek partikel dan getar (terjadi pas kapak nyentuh pohon)
             if (currentTree != null && currentTree.hitParticle != null) 
@@ -662,14 +663,16 @@ public class TreeCuttingMinigame : MonoBehaviour
                 {
                     // Spawn partikel baru di posisi pohon (ketinggian dada)
                     ParticleSystem spawnedParticle = Instantiate(currentTree.hitParticle, currentTree.transform.position + Vector3.up * 1.2f, Quaternion.identity);
-                    spawnedParticle.Play();
+                    LayeredSfxPlayer.ForceUnscaledParticles(spawnedParticle.gameObject);
+                    spawnedParticle.Play(true);
                     Destroy(spawnedParticle.gameObject, spawnedParticle.main.duration + 1f); // Bersihkan setelah selesai
                 }
                 else
                 {
                     // Partikel sudah ada di dalam Scene
                     currentTree.hitParticle.gameObject.SetActive(true);
-                    currentTree.hitParticle.Play();
+                    LayeredSfxPlayer.ForceUnscaledParticles(currentTree.hitParticle.gameObject);
+                    currentTree.hitParticle.Play(true);
                 }
             }
 
@@ -704,6 +707,7 @@ public class TreeCuttingMinigame : MonoBehaviour
             }
             
             OnMinigameFailedRound?.Invoke();
+            LayeredSfxPlayer.Instance.PlayCue("TreeChopFail", transform.position);
 
             float camShakeDur = failCameraShakeDuration > 0f ? failCameraShakeDuration : failDelay;
             StartCameraShake(failCameraShakeForce, camShakeDur);

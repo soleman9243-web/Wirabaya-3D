@@ -26,7 +26,8 @@ namespace Wirabaya.EditorTools
     {
         public const string TutorialScenePath = "Assets/Alur/Tutorial.unity";
         public const string Alur1ScenePath = "Assets/Alur/Alur 1.unity";
-        private const string SenseiPrefabPath = "Assets/8-12-2026/SENSEI.prefab";
+        private const string SenseiPrefabPath = "Assets/8-12-2026/Warrior Idle (1).fbx";
+        private const string SenseiFallbackPrefabPath = "Assets/8-12-2026/SENSEI.prefab";
         private const string GuardPrefabPath = "Assets/Prefabs/Guard.prefab";
         private const string EnemyPrefabPath = "Assets/Prefabs/Enemy.prefab";
         private const string WoodPrefabPath = "Assets/Prefabs/Items/SpawnWood.prefab";
@@ -125,8 +126,9 @@ namespace Wirabaya.EditorTools
             EnsureFolder("Assets/ScriptableObject/Items/Tutorial");
 
             // 1. Rapikan GameManager/DialogueManager duplikat, hapus dummy VCam di root PlayerArmature, nonaktifkan SnapTrapSkill (R), & pastikan GroundLayers valid
-            var tpc = UnityEngine.Object.FindFirstObjectByType<StarterAssets.ThirdPersonController>(FindObjectsInactive.Include);
+            var tpc = FindPreferredActive<StarterAssets.ThirdPersonController>();
             var qm = CleanAndGetActiveQuestManager(tpc, actions);
+            tpc = FindPreferredActive<StarterAssets.ThirdPersonController>();
             ConfigurePlayerForTutorial(tpc, actions);
 
             // 2. Aktifkan PlayerManager/Canvas, rapikan Font Cinzel + Caudex + Aksara Jawa, ScreenFader, & Alur-1 Banners
@@ -419,12 +421,40 @@ namespace Wirabaya.EditorTools
             }
             if (chosen == null && allQm.Length > 0) chosen = allQm[0];
 
+            // Hapus PlayerManager nonaktif duplikat (misal sisa ALIVE ---------------------/PlayerManager saat root PlayerManager aktif)
+            if (tpc != null)
+            {
+                var allTpcs = UnityEngine.Object.FindObjectsByType<StarterAssets.ThirdPersonController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                foreach (var otherTpc in allTpcs)
+                {
+                    if (otherTpc == null || otherTpc == tpc) continue;
+                    if (!otherTpc.gameObject.activeInHierarchy && otherTpc.transform.parent != null && otherTpc.transform.parent.name == "PlayerManager")
+                    {
+                        string pName = GetPath(otherTpc.transform.parent);
+                        Undo.DestroyObjectImmediate(otherTpc.transform.parent.gameObject);
+                        actions.Add($"Removed duplicate inactive PlayerManager ({pName})");
+                    }
+                }
+            }
+
+            allQm = UnityEngine.Object.FindObjectsByType<QuestManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            chosen = null;
+            foreach (var q in allQm)
+            {
+                if (q != null && q.gameObject.activeInHierarchy) { chosen = q; break; }
+            }
+            if (chosen == null && allQm.Length > 0) chosen = allQm[0];
+
             foreach (var q in allQm)
             {
                 if (q != null && q != chosen)
                 {
-                    Undo.DestroyObjectImmediate(q.gameObject);
-                    actions.Add($"Removed duplicate GameManager/QuestManager ({q.name})");
+                    string qName = GetPath(q.transform);
+                    if (chosen != null && (q.gameObject == chosen.gameObject || chosen.transform.IsChildOf(q.transform)))
+                        Undo.DestroyObjectImmediate(q);
+                    else
+                        Undo.DestroyObjectImmediate(q.gameObject);
+                    actions.Add($"Removed duplicate GameManager/QuestManager ({qName})");
                 }
             }
 
@@ -447,12 +477,28 @@ namespace Wirabaya.EditorTools
                     {
                         killTarget = killTarget.transform.parent.gameObject;
                     }
-                    Undo.DestroyObjectImmediate(killTarget);
-                    actions.Add($"Removed duplicate inactive DialogueManager/GameManager ({killTarget.name})");
+                    string kName = GetPath(killTarget.transform);
+                    if (activeDm != null && (killTarget == activeDm.gameObject || activeDm.transform.IsChildOf(killTarget.transform)))
+                        Undo.DestroyObjectImmediate(d);
+                    else
+                        Undo.DestroyObjectImmediate(killTarget);
+                    actions.Add($"Removed duplicate inactive DialogueManager/GameManager ({kName})");
                 }
             }
 
             return chosen;
+        }
+
+        private static T FindPreferredActive<T>() where T : Component
+        {
+            T fallback = null;
+            foreach (var item in UnityEngine.Object.FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (item == null) continue;
+                if (fallback == null) fallback = item;
+                if (item.gameObject.activeInHierarchy) return item;
+            }
+            return fallback;
         }
 
         private static void ConfigurePlayerForTutorial(StarterAssets.ThirdPersonController tpc, List<string> actions)
@@ -632,7 +678,7 @@ namespace Wirabaya.EditorTools
                 }
 
                 // Sambungkan ulang DialogueManager & aktifkan panel choice
-                var dm = UnityEngine.Object.FindFirstObjectByType<DialogueManager>(FindObjectsInactive.Include);
+                var dm = FindPreferredActive<DialogueManager>();
                 if (dm != null)
                 {
                     Undo.RecordObject(dm, "Wire DialogueManager to PlayerManager/Canvas");
@@ -743,7 +789,7 @@ namespace Wirabaya.EditorTools
                 fadeImg.transform.SetAsLastSibling();
             }
 
-            var fader = UnityEngine.Object.FindFirstObjectByType<ScreenFader>(FindObjectsInactive.Include);
+            var fader = FindPreferredActive<ScreenFader>();
             if (fader == null)
             {
                 fader = Undo.AddComponent<ScreenFader>(canvas.gameObject);
@@ -901,7 +947,7 @@ namespace Wirabaya.EditorTools
             EditorUtility.SetDirty(qdb);
 
             var gsm = qm.GetComponentInChildren<GameSceneManager>(true);
-            if (gsm == null) gsm = UnityEngine.Object.FindFirstObjectByType<GameSceneManager>(FindObjectsInactive.Include);
+            if (gsm == null) gsm = FindPreferredActive<GameSceneManager>();
             if (gsm == null)
             {
                 var gsmGo = new GameObject("GameSceneManager");
@@ -1285,7 +1331,9 @@ namespace Wirabaya.EditorTools
             Vector3 pos1World = new Vector3(-163.02f, SampleGroundY(-163.02f, 364.8f, 57.2f), 364.8f);
             Quaternion rot1World = Quaternion.Euler(0f, 92.04f, 0f);
             Vector3 senseiScale = new Vector3(0.3832389f, 0.3832389f, 0.3832389f);
-            RuntimeAnimatorController senseiAnimCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/8-12-2026/Npc_Animator 1.controller");
+            RuntimeAnimatorController senseiAnimCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Asset/Animation/Npc/Npc_Animator.controller");
+            if (senseiAnimCtrl == null)
+                senseiAnimCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/8-12-2026/Npc_Animator 1.controller");
             Avatar senseiAvatar = LoadSenseiAvatarFromAssets();
             Material[] senseiMats = null;
 
@@ -1295,12 +1343,6 @@ namespace Wirabaya.EditorTools
                 pos1World = userSensei.transform.position;
                 rot1World = userSensei.transform.rotation;
                 senseiScale = userSensei.transform.localScale;
-                var uAnim = userSensei.GetComponentInChildren<Animator>(true);
-                if (uAnim != null)
-                {
-                    if (uAnim.runtimeAnimatorController != null) senseiAnimCtrl = uAnim.runtimeAnimatorController;
-                    if (uAnim.avatar != null) senseiAvatar = uAnim.avatar;
-                }
                 var uSmr = userSensei.GetComponentInChildren<SkinnedMeshRenderer>(true);
                 if (uSmr != null) senseiMats = uSmr.sharedMaterials;
             }
@@ -1312,12 +1354,6 @@ namespace Wirabaya.EditorTools
                     pos1World = existingP1.position;
                     rot1World = existingP1.rotation;
                     senseiScale = existingP1.localScale;
-                    var pAnim = existingP1.GetComponentInChildren<Animator>(true);
-                    if (pAnim != null)
-                    {
-                        if (pAnim.runtimeAnimatorController != null) senseiAnimCtrl = pAnim.runtimeAnimatorController;
-                        if (pAnim.avatar != null) senseiAvatar = pAnim.avatar;
-                    }
                     var pSmr = existingP1.GetComponentInChildren<SkinnedMeshRenderer>(true);
                     if (pSmr != null) senseiMats = pSmr.sharedMaterials;
                 }
@@ -1328,9 +1364,10 @@ namespace Wirabaya.EditorTools
             Undo.RegisterCreatedObjectUndo(groupRoot, "Create TutorialSenseiStations");
 
             GameObject senseiPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SenseiPrefabPath);
+            if (senseiPrefab == null) senseiPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SenseiFallbackPrefabPath);
             if (senseiPrefab == null)
             {
-                actions.Add("WARNING: Assets/8-12-2026/SENSEI.prefab not found!");
+                actions.Add("WARNING: Sensei model/prefab not found!");
                 return;
             }
 
@@ -2195,6 +2232,766 @@ namespace Wirabaya.EditorTools
                 }
                 cur = next;
             }
+        }
+
+        public static string AuditTutorialChoicesComparison()
+        {
+            if (EditorApplication.isPlaying)
+                return "{\"status\":\"error\",\"error\":\"Stop Play Mode first.\"}";
+
+            string startScene = EditorSceneManager.GetActiveScene().path;
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{");
+            sb.Append("\"tutorial\":").Append(AuditSceneChoicesReadOnly(TutorialScenePath)).Append(",");
+            sb.Append("\"alur1\":").Append(AuditSceneChoicesReadOnly(Alur1ScenePath));
+            sb.Append("}");
+
+            if (!string.IsNullOrEmpty(startScene) && System.IO.File.Exists(startScene))
+                EditorSceneManager.OpenScene(startScene, OpenSceneMode.Single);
+
+            return sb.ToString();
+        }
+
+        private static string AuditSceneChoicesReadOnly(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{");
+            sb.Append("\"scene\":\"").Append(Esc(scenePath)).Append("\",");
+
+            // 1. DialogueManager audit
+            var dms = UnityEngine.Object.FindObjectsByType<DialogueManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            sb.Append("\"dialogueManagers\":[");
+            for (int i = 0; i < dms.Length; i++)
+            {
+                var d = dms[i];
+                if (i > 0) sb.Append(",");
+                sb.Append("{");
+                sb.Append("\"path\":\"").Append(Esc(GetPath(d.transform))).Append("\",");
+                sb.Append("\"actInH\":").Append(d.gameObject.activeInHierarchy ? "true" : "false").Append(",");
+                sb.Append("\"en\":").Append(d.enabled ? "true" : "false").Append(",");
+                sb.Append("\"subPanel\":\"").Append(d.subtitlePanel != null ? Esc(GetPath(d.subtitlePanel.transform)) : "null").Append("\",");
+                sb.Append("\"panels\":[");
+                if (d.choicePanels != null)
+                {
+                    for (int p = 0; p < d.choicePanels.Length; p++)
+                    {
+                        if (p > 0) sb.Append(",");
+                        var gp = d.choicePanels[p];
+                        if (gp == null) { sb.Append("\"null\""); continue; }
+                        var cv = gp.GetComponent<Canvas>();
+                        var ray = gp.GetComponent<UnityEngine.UI.GraphicRaycaster>();
+                        var cg = gp.GetComponent<CanvasGroup>();
+                        var rt = gp.GetComponent<RectTransform>();
+                        string camStr = cv != null && cv.worldCamera != null ? cv.worldCamera.name : "null";
+                        string extra = $"mode={(cv != null ? cv.renderMode.ToString() : "-")},cam={camStr},sort={(cv != null ? cv.sortingOrder : -1)},lrot={gp.transform.localEulerAngles.ToString("F1")},sc={gp.transform.localScale.ToString("F3")},lsc={gp.transform.lossyScale.ToString("F4")},apos={(rt != null ? rt.anchoredPosition.ToString("F2") : "-")},sz={(rt != null ? rt.sizeDelta.ToString("F1") : "-")},ray={(ray != null && ray.enabled)},blk={ray != null && ray.blockingObjects != UnityEngine.UI.GraphicRaycaster.BlockingObjects.None},cg={(cg != null ? $"a:{cg.alpha:0.##},int:{cg.interactable},blk:{cg.blocksRaycasts}" : "none")},actSelf={gp.activeSelf}";
+                        sb.Append("\"").Append(Esc(GetPath(gp.transform) + " [" + extra + "]")).Append("\"");
+                    }
+                }
+                sb.Append("],\"containers\":[");
+                if (d.choiceContainers != null)
+                {
+                    for (int c = 0; c < d.choiceContainers.Length; c++)
+                    {
+                        if (c > 0) sb.Append(",");
+                        var tr = d.choiceContainers[c];
+                        if (tr == null) { sb.Append("\"null\""); continue; }
+                        var vlg = tr.GetComponent<VerticalLayoutGroup>();
+                        var csf = tr.GetComponent<ContentSizeFitter>();
+                        var rt = tr as RectTransform;
+                        string ex = $"ch={tr.childCount},sc={tr.localScale.ToString("F3")},apos={(rt != null ? rt.anchoredPosition.ToString("F2") : "-")},sz={(rt != null ? rt.sizeDelta.ToString("F1") : "-")},vlg={(vlg != null && vlg.enabled ? $"spc={vlg.spacing},al={vlg.childAlignment}" : "none")},csf={(csf != null ? $"{csf.horizontalFit}/{csf.verticalFit}" : "none")}";
+                        sb.Append("\"").Append(Esc(GetPath(tr) + " [" + ex + "]")).Append("\"");
+                    }
+                }
+                sb.Append("],\"prefabs\":[");
+                if (d.choiceButtonPrefabs != null)
+                {
+                    for (int p = 0; p < d.choiceButtonPrefabs.Length; p++)
+                    {
+                        if (p > 0) sb.Append(",");
+                        var pf = d.choiceButtonPrefabs[p];
+                        if (pf == null) { sb.Append("\"null\""); continue; }
+                        string assetPath = AssetDatabase.GetAssetPath(pf);
+                        var btn = pf.GetComponent<Button>();
+                        var img = pf.GetComponent<Image>();
+                        var tmp = pf.GetComponentInChildren<TMP_Text>(true);
+                        var cg = pf.GetComponent<CanvasGroup>();
+                        var le = pf.GetComponent<LayoutElement>();
+                        var csf = pf.GetComponent<ContentSizeFitter>();
+                        var rt = pf.GetComponent<RectTransform>();
+                        string ex = $"path={assetPath},btn={(btn != null ? btn.interactable.ToString() : "none")},imgRay={(img != null ? img.raycastTarget.ToString() : "-")},tmpRay={(tmp != null ? tmp.raycastTarget.ToString() : "-")},fnt={(tmp != null && tmp.font != null ? tmp.font.name : "-")},sz={(rt != null ? rt.sizeDelta.ToString("F1") : "-")},le={(le != null ? $"{le.preferredWidth}x{le.preferredHeight}" : "-")},csf={(csf != null ? $"{csf.horizontalFit}/{csf.verticalFit}" : "-")},cg={(cg != null ? $"blk:{cg.blocksRaycasts}" : "none")}";
+                        sb.Append("\"").Append(Esc(pf.name + " [" + ex + "]")).Append("\"");
+                    }
+                }
+                sb.Append("]}");
+            }
+            sb.Append("],");
+
+            // 2. ChoiceWallDetector & Cameras
+            var cwds = UnityEngine.Object.FindObjectsByType<ChoiceWallDetector>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            sb.Append("\"wallDetectors\":[");
+            for (int i = 0; i < cwds.Length; i++)
+            {
+                var w = cwds[i];
+                if (i > 0) sb.Append(",");
+                string info = $"{GetPath(w.transform)} actInH={w.gameObject.activeInHierarchy} en={w.enabled} mask={w.obstacleLayer.value} frontCam={(w.frontCamera != null ? w.frontCamera.name : "null")} player={(w.playerTransform != null ? w.playerTransform.name : "null")} mainCv={(w.mainCanvas != null ? GetPath(w.mainCanvas.transform) : "null")} frontCv={(w.frontCanvas != null ? GetPath(w.frontCanvas.transform) : "null")}";
+                sb.Append("\"").Append(Esc(info)).Append("\"");
+            }
+            sb.Append("],");
+
+            sb.Append("\"choiceCams\":[");
+            var vcams = UnityEngine.Object.FindObjectsByType<CinemachineVirtualCameraBase>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            bool firstCam = true;
+            foreach (var v in vcams)
+            {
+                if (!v.name.Contains("Choice") && !v.name.Contains("Dialogue") && !v.name.Contains("Follow") && v.GetComponent<CinemachineVirtualCamera>() == null) continue;
+                if (!v.name.Contains("Choice") && !v.name.Contains("Dialogue") && !v.name.Contains("Follow") && v.name != "PlayerArmature") continue;
+                if (!firstCam) sb.Append(",");
+                firstCam = false;
+                var cvc = v as CinemachineVirtualCamera;
+                var col = v.GetComponent<CinemachineCollider>();
+                string fov = cvc != null ? cvc.m_Lens.FieldOfView.ToString("0.#") : "-";
+                string info = $"{GetPath(v.transform)} actInH={v.gameObject.activeInHierarchy} en={v.enabled} prio={v.Priority} fov={fov} col={(col != null && col.enabled)} lpos={v.transform.localPosition.ToString("F2")} follow={(v.Follow != null ? v.Follow.name : "null")} look={(v.LookAt != null ? v.LookAt.name : "null")}";
+                sb.Append("\"").Append(Esc(info)).Append("\"");
+            }
+            sb.Append("],");
+
+            // 3. EventSystems & Blocking Screen Canvases
+            var evs = UnityEngine.Object.FindObjectsByType<UnityEngine.EventSystems.EventSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            sb.Append("\"eventSystems\":[");
+            for (int i = 0; i < evs.Length; i++)
+            {
+                if (i > 0) sb.Append(",");
+                var es = evs[i];
+                var mods = es.GetComponents<UnityEngine.EventSystems.BaseInputModule>();
+                var mNames = new List<string>();
+                foreach (var m in mods) mNames.Add($"{m.GetType().Name}(en={m.enabled})");
+                sb.Append("\"").Append(Esc($"{GetPath(es.transform)} actInH={es.gameObject.activeInHierarchy} mods=[{string.Join(",", mNames)}]")).Append("\"");
+            }
+            sb.Append("],");
+
+            // 4. All Canvases & potential raycast blockers
+            var canvases = UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            sb.Append("\"allCanvases\":[");
+            for (int i = 0; i < canvases.Length; i++)
+            {
+                if (i > 0) sb.Append(",");
+                var cv = canvases[i];
+                var ray = cv.GetComponent<UnityEngine.UI.GraphicRaycaster>();
+                var cg = cv.GetComponent<CanvasGroup>();
+                sb.Append("\"").Append(Esc($"{GetPath(cv.transform)} actSelf={cv.gameObject.activeSelf} actInH={cv.gameObject.activeInHierarchy} mode={cv.renderMode} sort={cv.sortingOrder} ray={(ray != null && ray.enabled)} cg={(cg != null ? $"a:{cg.alpha:0.##},blk:{cg.blocksRaycasts}" : "none")} lsc={cv.transform.localScale.ToString("F3")}")).Append("\"");
+            }
+            sb.Append("],");
+
+            // 5. All NPCDialogueTriggers
+            var trigs = UnityEngine.Object.FindObjectsByType<NPCDialogueTrigger>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            sb.Append("\"npcTriggers\":[");
+            for (int i = 0; i < trigs.Length; i++)
+            {
+                if (i > 0) sb.Append(",");
+                var t = trigs[i];
+                int choiceNodes = 0;
+                if (t.dialogue != null && t.dialogue.nodes != null)
+                    foreach (var n in t.dialogue.nodes) if (n != null && n.hasChoices) choiceNodes++;
+                string info = $"{GetPath(t.transform)} actInH={t.gameObject.activeInHierarchy} dlg={(t.dialogue != null ? t.dialogue.name : "null")} chNodes={choiceNodes} savedPath={(t.savedPath != null ? t.savedPath.Count : 0)} npcCam={(t.npcCamera != null ? t.npcCamera.name : "null")} plCam={(t.playerCamera != null ? t.playerCamera.name : "null")} chCam={(t.choiceCamera != null ? t.choiceCamera.name : "null")} obj={t.completeObjectiveIdOnEnd}";
+                sb.Append("\"").Append(Esc(info)).Append("\"");
+            }
+            sb.Append("],");
+
+            // 6. All ThirdPersonControllers & MainChoiceCanvas / Wall layers
+            var tpcs = UnityEngine.Object.FindObjectsByType<StarterAssets.ThirdPersonController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            sb.Append("\"tpcs\":[");
+            for (int i = 0; i < tpcs.Length; i++)
+            {
+                if (i > 0) sb.Append(",");
+                var t = tpcs[i];
+                var snap = t.GetComponent<SnapTrapSkill>();
+                var rootVc = t.GetComponent<CinemachineVirtualCameraBase>();
+                var gmSib = t.transform.parent != null ? t.transform.parent.childCount : 0;
+                sb.Append("\"").Append(Esc($"{GetPath(t.transform)} actInH={t.gameObject.activeInHierarchy} gnd={t.GroundLayers.value} snap={(snap != null && snap.enabled)} rootVcam={(rootVc != null)} parCh={gmSib}")).Append("\"");
+            }
+            sb.Append("],");
+
+            var qms = UnityEngine.Object.FindObjectsByType<QuestManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            sb.Append("\"questManagers\":[");
+            for (int i = 0; i < qms.Length; i++)
+            {
+                if (i > 0) sb.Append(",");
+                sb.Append("\"").Append(Esc($"{GetPath(qms[i].transform)} actInH={qms[i].gameObject.activeInHierarchy} auto={(qms[i].autoStartQuest != null ? qms[i].autoStartQuest.name : "null")}")).Append("\"");
+            }
+            sb.Append("],");
+
+            var sampleWall = GameObject.Find("TUTORIAL GORUND/wall.001 (1)");
+            sb.Append("\"wallLayer\":\"").Append(sampleWall != null ? $"{sampleWall.layer}({LayerMask.LayerToName(sampleWall.layer)})" : "none").Append("\",");
+
+            sb.Append("\"playerMgrDetails\":[");
+            bool firstPm = true;
+            foreach (var r in SceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                if (r.name == "PlayerManager" || r.name == "ALIVE ---------------------")
+                {
+                    if (!firstPm) sb.Append(",");
+                    firstPm = false;
+                    var children = new List<string>();
+                    foreach (Transform ch in r.transform)
+                    {
+                        var qmC = ch.GetComponentInChildren<QuestManager>(true);
+                        var coachC = ch.GetComponentInChildren<TutorialFeatureCoach>(true);
+                        var dmC = ch.GetComponentInChildren<DialogueManager>(true);
+                        var sfC = ch.GetComponentInChildren<ScreenFader>(true);
+                        var pcC = ch.GetComponentInChildren<PlayerControl>(true);
+                        string extra = $"act={ch.gameObject.activeSelf} ch={ch.childCount}";
+                        if (qmC != null) extra += $" qmAct={qmC.gameObject.activeSelf} auto={(qmC.autoStartQuest != null ? qmC.autoStartQuest.name : "null")} onAll={qmC.onAllQuestsCompleted.GetPersistentEventCount()}";
+                        if (coachC != null) extra += $" coach=true";
+                        if (dmC != null) extra += $" dm=true";
+                        if (sfC != null) extra += $" sf=true";
+                        if (pcC != null) extra += $" hasSword={pcC.hasSwordEquipped} reqSword={pcC.requireSwordToAttack}";
+                        children.Add($"{ch.name}({extra})");
+                    }
+                    sb.Append("\"").Append(Esc($"{r.name} [act={r.activeSelf}]: " + string.Join("; ", children))).Append("\"");
+                }
+            }
+            sb.Append("]}");
+            return sb.ToString();
+        }
+
+        private const string ChoiceAuditReqFile = "Temp/choice_audit_req.txt";
+        private const string ChoiceAuditResFile = "Temp/choice_audit_res.json";
+        private const string ChoiceAuditShotFile = "Temp/choice_audit_screen.png";
+        private const string ChoiceAuditShotFrontFile = "Temp/choice_audit_front.png";
+        private static int choiceAuditStage = 0;
+        private static double choiceAuditTimer = 0;
+        private static System.Text.StringBuilder choiceAuditSb;
+        private static GameObject choiceAuditWallBlocker;
+
+        private static void CaptureMainCamShot(Camera cam, string filePath)
+        {
+            if (cam == null) return;
+            var rtTex = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var prevTarget = cam.targetTexture;
+            cam.targetTexture = rtTex;
+            cam.Render();
+            RenderTexture.active = rtTex;
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            tex.Apply();
+            System.IO.File.WriteAllBytes(filePath, tex.EncodeToPNG());
+            cam.targetTexture = prevTarget;
+            RenderTexture.active = null;
+            UnityEngine.Object.Destroy(tex);
+            UnityEngine.Object.Destroy(rtTex);
+        }
+
+        private static UnityEngine.UI.Button AppendChoiceButtonsAndDiag(
+            System.Text.StringBuilder sb,
+            string prefix,
+            DialogueManager dm,
+            Camera mainCam,
+            UnityEngine.EventSystems.EventSystem es,
+            int targetContIdx)
+        {
+            var brain = UnityEngine.Object.FindFirstObjectByType<CinemachineBrain>();
+            sb.Append($"\"{prefix}LiveVcam\":\"").Append(brain != null && brain.ActiveVirtualCamera != null ? Esc(brain.ActiveVirtualCamera.Name) : "null").Append("\",");
+            sb.Append($"\"{prefix}MainCam\":\"").Append(mainCam != null ? Esc($"{mainCam.name} pos={mainCam.transform.position.ToString("F2")} fwd={mainCam.transform.forward.ToString("F2")}") : "null").Append("\",");
+
+            var cwd = UnityEngine.Object.FindFirstObjectByType<ChoiceWallDetector>(FindObjectsInactive.Include);
+            if (cwd != null)
+            {
+                var mcV = cwd.GetComponent<CinemachineVirtualCameraBase>();
+                sb.Append($"\"{prefix}Cwd\":{{\"path\":\"").Append(Esc(GetPath(cwd.transform)))
+                    .Append("\",\"mainPrio\":").Append(mcV != null ? mcV.Priority : -1)
+                    .Append(",\"frontPrio\":").Append(cwd.frontCamera != null ? cwd.frontCamera.Priority : -1)
+                    .Append(",\"mainCvAct\":").Append(cwd.mainCanvas != null && cwd.mainCanvas.activeInHierarchy ? "true" : "false")
+                    .Append(",\"frontCvAct\":").Append(cwd.frontCanvas != null && cwd.frontCanvas.activeInHierarchy ? "true" : "false").Append("},");
+            }
+
+            sb.Append($"\"{prefix}Buttons\":[");
+            UnityEngine.UI.Button targetActiveBtn = null;
+            if (dm != null && dm.choiceContainers != null)
+            {
+                bool firstB = true;
+                for (int c = 0; c < dm.choiceContainers.Length; c++)
+                {
+                    var cont = dm.choiceContainers[c];
+                    if (cont == null) continue;
+                    foreach (Transform ch in cont)
+                    {
+                        var btn = ch.GetComponent<UnityEngine.UI.Button>();
+                        var txt = ch.GetComponentInChildren<TMP_Text>(true);
+                        var img = ch.GetComponent<UnityEngine.UI.Image>();
+                        var rt = ch as RectTransform;
+                        Vector3[] wc = new Vector3[4];
+                        rt.GetWorldCorners(wc);
+                        Vector2 sMin = new Vector2(float.MaxValue, float.MaxValue);
+                        Vector2 sMax = new Vector2(float.MinValue, float.MinValue);
+                        if (mainCam != null)
+                        {
+                            for (int k = 0; k < 4; k++)
+                            {
+                                Vector3 sp = mainCam.WorldToScreenPoint(wc[k]);
+                                if (sp.x < sMin.x) sMin.x = sp.x;
+                                if (sp.y < sMin.y) sMin.y = sp.y;
+                                if (sp.x > sMax.x) sMax.x = sp.x;
+                                if (sp.y > sMax.y) sMax.y = sp.y;
+                            }
+                        }
+                        Vector2 centerScr = (sMin + sMax) * 0.5f;
+                        var rayHits = new System.Collections.Generic.List<string>();
+                        if (es != null)
+                        {
+                            var ped = new UnityEngine.EventSystems.PointerEventData(es) { position = centerScr };
+                            var results = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+                            es.RaycastAll(ped, results);
+                            foreach (var r in results)
+                                rayHits.Add(r.gameObject != null ? GetPath(r.gameObject.transform) : "null");
+                        }
+                        if (c == targetContIdx && ch.gameObject.activeInHierarchy && btn != null) targetActiveBtn = btn;
+                        if (!firstB) sb.Append(",");
+                        firstB = false;
+                        sb.Append("{");
+                        sb.Append("\"contIdx\":").Append(c).Append(",");
+                        sb.Append("\"actInH\":").Append(ch.gameObject.activeInHierarchy ? "true" : "false").Append(",");
+                        sb.Append("\"text\":\"").Append(Esc(txt != null ? txt.text : "")).Append("\",");
+                        sb.Append("\"imgAlpha\":").Append(img != null ? img.color.a.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "-1").Append(",");
+                        sb.Append("\"rectSize\":\"").Append(rt.rect.size.ToString("F1")).Append("\",");
+                        sb.Append("\"lossyScale\":\"").Append(ch.lossyScale.ToString("F4")).Append("\",");
+                        sb.Append("\"screenRect\":\"").Append($"({sMin.x:0},{sMin.y:0})..({sMax.x:0},{sMax.y:0})").Append("\",");
+                        sb.Append("\"rayHits\":[\"").Append(string.Join("\",\"", rayHits.ConvertAll(Esc))).Append("\"]");
+                        sb.Append("}");
+                    }
+                }
+            }
+            sb.Append("],");
+
+            string canvasCamDiag = "";
+            if (mainCam != null && dm != null && dm.choicePanels != null)
+            {
+                for (int pi = 0; pi < dm.choicePanels.Length; pi++)
+                {
+                    var cp = dm.choicePanels[pi];
+                    if (cp == null) continue;
+                    Vector3 rel = cp.transform.position - mainCam.transform.position;
+                    float sideDot = Vector3.Dot(rel, mainCam.transform.right);
+                    float fwdDot = Vector3.Dot(cp.transform.forward, mainCam.transform.forward);
+                    Vector3 scp = mainCam.WorldToScreenPoint(cp.transform.position);
+                    canvasCamDiag += $"[{pi}:{cp.name} act={cp.activeInHierarchy} apos={cp.GetComponent<RectTransform>().anchoredPosition.ToString("F2")} scp=({scp.x:0},{scp.y:0},{scp.z:F2}) sideDot={sideDot:F2} fwdDot={fwdDot:F2}] ";
+                }
+            }
+            sb.Append($"\"{prefix}CanvasCamDiag\":\"").Append(Esc(canvasCamDiag)).Append("\",");
+            return targetActiveBtn;
+        }
+
+        public static string StartPlayChoiceAudit()
+        {
+            if (EditorApplication.isPlaying)
+                return "{\"status\":\"error\",\"error\":\"Stop Play Mode first.\"}";
+
+            if (EditorSceneManager.GetActiveScene().path != TutorialScenePath)
+            {
+                EditorSceneManager.OpenScene(TutorialScenePath, OpenSceneMode.Single);
+                return "{\"status\":\"opened\",\"scene\":\"" + Esc(TutorialScenePath) + "\"}";
+            }
+
+            if (System.IO.File.Exists(ChoiceAuditResFile)) System.IO.File.Delete(ChoiceAuditResFile);
+            if (System.IO.File.Exists(ChoiceAuditShotFile)) System.IO.File.Delete(ChoiceAuditShotFile);
+            if (System.IO.File.Exists(ChoiceAuditShotFrontFile)) System.IO.File.Delete(ChoiceAuditShotFrontFile);
+            System.IO.Directory.CreateDirectory("Temp");
+            System.IO.File.WriteAllText(ChoiceAuditReqFile, "run");
+            choiceAuditStage = 0;
+            choiceAuditTimer = 0;
+            choiceAuditWallBlocker = null;
+            choiceAuditSb = new System.Text.StringBuilder();
+            EditorApplication.update -= OnChoiceAuditUpdate;
+            EditorApplication.update += OnChoiceAuditUpdate;
+            EditorApplication.isPlaying = true;
+            return "{\"status\":\"started\"}";
+        }
+
+        private static void OnChoiceAuditUpdate()
+        {
+            if (!System.IO.File.Exists(ChoiceAuditReqFile))
+            {
+                EditorApplication.update -= OnChoiceAuditUpdate;
+                return;
+            }
+            if (!EditorApplication.isPlaying) return;
+
+            double now = EditorApplication.timeSinceStartup;
+            var dm = DialogueManager.Instance != null ? DialogueManager.Instance : UnityEngine.Object.FindFirstObjectByType<DialogueManager>(FindObjectsInactive.Include);
+
+            if (choiceAuditStage == 0)
+            {
+                choiceAuditTimer = now;
+                choiceAuditStage = 1;
+                return;
+            }
+            if (choiceAuditStage == 1)
+            {
+                if (now - choiceAuditTimer < 1.2) return;
+                choiceAuditSb.Append("{");
+                var sensei = GameObject.Find("TutorialSenseiStations/SENSEI_Pos1");
+                var tpc = UnityEngine.Object.FindFirstObjectByType<StarterAssets.ThirdPersonController>();
+                choiceAuditSb.Append("\"dmFound\":").Append(dm != null ? "true" : "false").Append(",");
+                choiceAuditSb.Append("\"dmPath\":\"").Append(dm != null ? Esc(GetPath(dm.transform)) : "null").Append("\",");
+                choiceAuditSb.Append("\"senseiFound\":").Append(sensei != null ? "true" : "false").Append(",");
+                if (tpc != null && sensei != null)
+                {
+                    var cc = tpc.GetComponent<CharacterController>();
+                    if (cc != null) cc.enabled = false;
+                    tpc.transform.position = sensei.transform.position + sensei.transform.forward * 1.9f;
+                    tpc.transform.LookAt(sensei.transform.position);
+                    if (cc != null) cc.enabled = true;
+                }
+                if (dm != null && sensei != null)
+                {
+                    dm.typeSpeed = 0f;
+                    var trig = sensei.GetComponent<NPCDialogueTrigger>();
+                    choiceAuditSb.Append("\"trigChoiceCam\":\"").Append(trig.choiceCamera != null ? Esc(GetPath(trig.choiceCamera.transform)) : "null").Append("\",");
+                    choiceAuditSb.Append("\"trigNpcCam\":\"").Append(trig.npcCamera != null ? Esc(GetPath(trig.npcCamera.transform)) : "null").Append("\",");
+                    choiceAuditSb.Append("\"trigPlCam\":\"").Append(trig.playerCamera != null ? Esc(GetPath(trig.playerCamera.transform)) : "null").Append("\",");
+                    trig.StartDialogue();
+                    var playNodeMi = typeof(DialogueManager).GetMethod("PlayNode", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    playNodeMi?.Invoke(dm, new object[] { 2 });
+                }
+                choiceAuditTimer = now;
+                choiceAuditStage = 2;
+                return;
+            }
+            if (choiceAuditStage == 2)
+            {
+                var isShowFi = typeof(DialogueManager).GetField("isShowingChoices", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var isTypeFi = typeof(DialogueManager).GetField("isTyping", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                bool isShowNow = dm != null && isShowFi != null && (bool)isShowFi.GetValue(dm);
+                bool isTypeNow = dm != null && isTypeFi != null && (bool)isTypeFi.GetValue(dm);
+                if ((!isShowNow || isTypeNow) && (now - choiceAuditTimer < 8.0)) return;
+                choiceAuditTimer = now;
+                choiceAuditStage = 25;
+                return;
+            }
+            if (choiceAuditStage == 25)
+            {
+                if (now - choiceAuditTimer < 1.2) return;
+                var isShowFi = typeof(DialogueManager).GetField("isShowingChoices", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                bool isShow = dm != null && isShowFi != null && (bool)isShowFi.GetValue(dm);
+                choiceAuditSb.Append("\"isShowingChoices\":").Append(isShow ? "true" : "false").Append(",");
+                choiceAuditSb.Append("\"cursorLock\":\"").Append(Cursor.lockState.ToString()).Append("\",\"cursorVis\":").Append(Cursor.visible ? "true" : "false").Append(",");
+                choiceAuditSb.Append("\"screen\":\"").Append(Screen.width).Append("x").Append(Screen.height).Append("\",");
+                var mainCam = Camera.main;
+
+                choiceAuditSb.Append("\"nonZeroVcams\":[");
+                bool fVc = true;
+                foreach (var vc in UnityEngine.Object.FindObjectsByType<CinemachineVirtualCameraBase>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                {
+                    if (vc.Priority <= 0) continue;
+                    if (!fVc) choiceAuditSb.Append(",");
+                    fVc = false;
+                    choiceAuditSb.Append("\"").Append(Esc($"{GetPath(vc.transform)} p={vc.Priority} act={vc.gameObject.activeInHierarchy} en={vc.enabled}")).Append("\"");
+                }
+                choiceAuditSb.Append("],");
+
+                choiceAuditSb.Append("\"activeScreenGraphics\":[");
+                bool fgFirst = true;
+                foreach (var cv in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+                {
+                    if (cv.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+                    foreach (var gr in cv.GetComponentsInChildren<UnityEngine.UI.Graphic>(false))
+                    {
+                        if (!gr.raycastTarget) continue;
+                        var rt = gr.rectTransform;
+                        if (rt.rect.width < 100f || rt.rect.height < 50f) continue;
+                        if (!fgFirst) choiceAuditSb.Append(",");
+                        fgFirst = false;
+                        choiceAuditSb.Append("\"").Append(Esc($"{GetPath(gr.transform)} size={rt.rect.size} col={gr.color.ToString("F2")}")).Append("\"");
+                    }
+                }
+                choiceAuditSb.Append("],");
+
+                var es = UnityEngine.EventSystems.EventSystem.current;
+                choiceAuditSb.Append("\"eventSystem\":\"").Append(es != null ? Esc($"{GetPath(es.transform)} mod={es.currentInputModule?.GetType().Name}") : "null").Append("\",");
+
+                AppendChoiceButtonsAndDiag(choiceAuditSb, "main", dm, mainCam, es, 0);
+                CaptureMainCamShot(mainCam, ChoiceAuditShotFile);
+
+                // Diagnose Sensei Animator + Pose
+                var senseiGo = GameObject.Find("TutorialSenseiStations/SENSEI_Pos1");
+                var sAnim = senseiGo != null ? senseiGo.GetComponentInChildren<Animator>() : null;
+                string animDiag = "null";
+                if (sAnim != null)
+                {
+                    var st = sAnim.GetCurrentAnimatorStateInfo(0);
+                    var lua = sAnim.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                    animDiag = $"init={sAnim.isInitialized},human={sAnim.isHuman},bound={sAnim.hasBoundPlayables},ctrl={(sAnim.runtimeAnimatorController!=null?sAnim.runtimeAnimatorController.name:"null")},av={(sAnim.avatar!=null?sAnim.avatar.name+"(v="+sAnim.avatar.isValid+",h="+sAnim.avatar.isHuman+")":"null")},isIdle={st.IsName("Npc_Idle")},isTalkSt={st.IsName("Npc_Talking")},normT={st.normalizedTime:F2},isTalkPrm={sAnim.GetBool("IsTalking")},lArmRot={(lua!=null?lua.localEulerAngles.ToString("F1"):"null")}";
+                }
+                choiceAuditSb.Append("\"senseiAnimDiag\":\"").Append(Esc(animDiag)).Append("\",");
+
+                // Case B: Spawn Layer-0 wall blocker between MainChoiceCam and Player chest to verify FrontChoiceCam + FrontChoiceCanvas
+                var cwdObj = UnityEngine.Object.FindFirstObjectByType<ChoiceWallDetector>(FindObjectsInactive.Include);
+                var tpcObj = UnityEngine.Object.FindFirstObjectByType<StarterAssets.ThirdPersonController>();
+                if (cwdObj != null && tpcObj != null)
+                {
+                    Vector3 chest = tpcObj.transform.position + Vector3.up * 1.2f;
+                    choiceAuditWallBlocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    choiceAuditWallBlocker.name = "ChoiceAuditWallBlocker";
+                    choiceAuditWallBlocker.layer = 0; // Layer 0 Default (same as wall.001)
+                    choiceAuditWallBlocker.transform.position = Vector3.Lerp(chest, cwdObj.transform.position, 0.45f);
+                    choiceAuditWallBlocker.transform.localScale = new Vector3(4f, 4f, 0.35f);
+                    choiceAuditWallBlocker.transform.LookAt(chest);
+                }
+
+                choiceAuditTimer = now;
+                choiceAuditStage = 26;
+                return;
+            }
+            if (choiceAuditStage == 26)
+            {
+                if (now - choiceAuditTimer < 1.5) return;
+                var mainCam = Camera.main;
+                var es = UnityEngine.EventSystems.EventSystem.current;
+                var frontBtn = AppendChoiceButtonsAndDiag(choiceAuditSb, "front", dm, mainCam, es, 1);
+                CaptureMainCamShot(mainCam, ChoiceAuditShotFrontFile);
+
+                if (frontBtn != null && es != null)
+                {
+                    var ped = new UnityEngine.EventSystems.PointerEventData(es);
+                    UnityEngine.EventSystems.ExecuteEvents.Execute(frontBtn.gameObject, ped, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+                    choiceAuditSb.Append("\"frontClickedChoice\":true,");
+                }
+                else
+                {
+                    choiceAuditSb.Append("\"frontClickedChoice\":false,");
+                }
+
+                if (choiceAuditWallBlocker != null)
+                {
+                    UnityEngine.Object.Destroy(choiceAuditWallBlocker);
+                    choiceAuditWallBlocker = null;
+                }
+
+                choiceAuditTimer = now;
+                choiceAuditStage = 3;
+                return;
+            }
+            if (choiceAuditStage == 3)
+            {
+                if (now - choiceAuditTimer < 0.55) return;
+                choiceAuditSb.Append("\"afterClickSpeaker\":\"").Append(dm != null && dm.speakerNameText != null ? Esc(dm.speakerNameText.text) : "null").Append("\",");
+                choiceAuditSb.Append("\"afterClickText\":\"").Append(dm != null && dm.dialogueText != null ? Esc(dm.dialogueText.text) : "null").Append("\",");
+
+                if (dm != null)
+                {
+                    var endMi = typeof(DialogueManager).GetMethod("EndDialogue", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    endMi?.Invoke(dm, null);
+                }
+                var qm = QuestManager.Instance != null ? QuestManager.Instance : UnityEngine.Object.FindFirstObjectByType<QuestManager>();
+                string qProg = "null";
+                if (qm != null && qm.currentQuest != null)
+                {
+                    string curObj = "done";
+                    foreach (var o in qm.currentQuest.objectives)
+                    {
+                        if (!o.isCompleted) { curObj = o.objectiveId; break; }
+                    }
+                    qProg = $"completed={string.Join(",", qm.allCompletedObjectives)} active={curObj}";
+                }
+                choiceAuditSb.Append("\"questAfterDialogue\":\"").Append(Esc(qProg)).Append("\"}");
+
+                System.IO.File.WriteAllText(ChoiceAuditResFile, choiceAuditSb.ToString());
+                System.IO.File.Delete(ChoiceAuditReqFile);
+                EditorApplication.update -= OnChoiceAuditUpdate;
+                EditorApplication.isPlaying = false;
+            }
+        }
+
+        [MenuItem("Wirabaya/Quests/Fix Tutorial Choices & Active Player")]
+        public static string FixTutorialChoicesAndActiveWiring()
+        {
+            if (EditorApplication.isPlaying)
+                return "{\"status\":\"error\",\"error\":\"Stop Play Mode first.\"}";
+
+            var scene = SceneManager.GetActiveScene();
+            if (!string.Equals(scene.path, TutorialScenePath, StringComparison.OrdinalIgnoreCase))
+            {
+                if (scene.isDirty)
+                    return "{\"status\":\"error\",\"error\":\"Active scene has unsaved changes.\"}";
+                scene = EditorSceneManager.OpenScene(TutorialScenePath, OpenSceneMode.Single);
+                if (!scene.IsValid())
+                    return "{\"status\":\"error\",\"error\":\"Failed to open Tutorial.unity.\"}";
+            }
+
+            var actions = new List<string>();
+            int undoGroup = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName("Fix Tutorial Choices & Active Wiring");
+
+            // 1. Resolve strictly ACTIVE PlayerArmature & clean duplicate inactive PlayerManager/GameManager/DialogueManager
+            var tpc = FindPreferredActive<StarterAssets.ThirdPersonController>();
+            var qm = CleanAndGetActiveQuestManager(tpc, actions);
+            tpc = FindPreferredActive<StarterAssets.ThirdPersonController>();
+            ConfigurePlayerForTutorial(tpc, actions);
+
+            // Clean any remaining inactive duplicate GameManager inside active PlayerManager
+            if (tpc != null && tpc.transform.parent != null)
+            {
+                Transform pmRoot = tpc.transform.parent;
+                var killChildren = new List<GameObject>();
+                foreach (Transform ch in pmRoot)
+                {
+                    if (ch != null && ch.name.StartsWith("GameManager") && !ch.gameObject.activeSelf)
+                    {
+                        killChildren.Add(ch.gameObject);
+                    }
+                }
+                foreach (var k in killChildren)
+                {
+                    Undo.DestroyObjectImmediate(k);
+                    actions.Add($"Removed inactive duplicate child {k.name} under active PlayerManager");
+                }
+            }
+
+            // 2. Ensure fonts, active PlayerManager/Canvas UI, SubtitlePanel, Active DialogueManager & ScreenFader
+            Alur1ExtendedWiring.EnsureAllFontsAndApplyToScene(out var javaFont, out var cinzelFont, out var caudexFont, actions);
+            Canvas playerCanvas = EnsurePlayerCanvasAndUiIntegrity(tpc, qm, actions);
+            EnsureScreenFader(playerCanvas, actions);
+            Alur1ExtendedWiring.SetupPlayerSwordAndFingerIK(tpc, actions);
+            Alur1ExtendedWiring.SetupParryIndicator(tpc, actions);
+            EnsureSwordStartsLocked(tpc);
+
+            // Ensure Tutorial Q_Tutorial_Prolog & D_Sensei_1..5 assets match woodPieces count & wire to ACTIVE QuestManager
+            var tutCampfire = FindPreferredActive<CampfireBlueprint>();
+            int woodTarget = tutCampfire != null && tutCampfire.woodPieces != null && tutCampfire.woodPieces.Length > 0
+                ? tutCampfire.woodPieces.Length
+                : 5;
+            QuestData tutQuest = BuildTutorialQuestAndDialogues(
+                woodTarget,
+                out DialogueData d1, out DialogueData d2, out DialogueData d3, out DialogueData d4, out DialogueData d5,
+                actions);
+            WireQuestManagerAndSceneExit(qm, tutQuest, actions);
+            AttachTutorialFeatureCoach(qm, playerCanvas, javaFont, cinzelFont, caudexFont, actions);
+
+            // 3. Configure active PlayerFollowCamera, DialogueCam, MainChoiceCam, FrontChoiceCam, ChoiceWallDetector, & Choice Canvases
+            CinemachineVirtualCameraBase playerDlgCam = null;
+            CinemachineVirtualCameraBase mainChoiceCam = null;
+            CinemachineVirtualCameraBase frontChoiceCam = null;
+            if (tpc != null)
+            {
+                Transform pcTr = Alur1ExtendedWiring.FindChildRecursive(tpc.transform, "DialogueCam");
+                if (pcTr != null) playerDlgCam = pcTr.GetComponent<CinemachineVirtualCameraBase>();
+                Transform mcTr = Alur1ExtendedWiring.FindChildRecursive(tpc.transform, "MainChoiceCam");
+                if (mcTr != null) mainChoiceCam = mcTr.GetComponent<CinemachineVirtualCameraBase>();
+                Transform fcTr = Alur1ExtendedWiring.FindChildRecursive(tpc.transform, "FrontChoiceCam");
+                if (fcTr != null) frontChoiceCam = fcTr.GetComponent<CinemachineVirtualCameraBase>();
+
+                if (tpc.transform.parent != null)
+                {
+                    foreach (var vc in tpc.transform.parent.GetComponentsInChildren<CinemachineVirtualCameraBase>(true))
+                    {
+                        if (vc != null && vc.name == "PlayerFollowCamera" && vc.Priority != 10)
+                        {
+                            Undo.RecordObject(vc, "Set PlayerFollowCamera Priority=10");
+                            vc.Priority = 10;
+                            EditorUtility.SetDirty(vc);
+                        }
+                    }
+                }
+
+                foreach (var chCam in new[] { mainChoiceCam, frontChoiceCam })
+                {
+                    if (chCam == null) continue;
+                    Undo.RecordObject(chCam, $"Reset {chCam.name} Priority & FOV");
+                    chCam.Priority = 0;
+                    if (chCam is CinemachineVirtualCamera cvc)
+                    {
+                        cvc.m_Lens.FieldOfView = 72f;
+                    }
+                    var col = chCam.GetComponent<CinemachineCollider>();
+                    if (col != null)
+                    {
+                        Undo.RecordObject(col, $"Disable CinemachineCollider on {chCam.name}");
+                        col.enabled = false;
+                        EditorUtility.SetDirty(col);
+                    }
+                    EditorUtility.SetDirty(chCam);
+                }
+
+                // Clear CinemachineCamera Offset / Framing targets & ensure ChoiceWallDetector sees Layer 0 walls too
+                var backTarget = Alur1ExtendedWiring.FindChildRecursive(tpc.transform, "BackChoiceTarget");
+                if (backTarget != null)
+                {
+                    Undo.RecordObject(backTarget, "Center BackChoiceTarget");
+                    backTarget.localPosition = new Vector3(-0.85f, 1.12f, 0f);
+                }
+                var frontTarget = Alur1ExtendedWiring.FindChildRecursive(tpc.transform, "FrontChoiceTarget");
+                if (frontTarget != null)
+                {
+                    Undo.RecordObject(frontTarget, "Center FrontChoiceTarget");
+                    frontTarget.localPosition = new Vector3(0.85f, 1.12f, 0f);
+                }
+
+                if (mainChoiceCam != null)
+                {
+                    var cwd = mainChoiceCam.GetComponent<ChoiceWallDetector>();
+                    if (cwd != null)
+                    {
+                        Undo.RecordObject(cwd, "Wire ChoiceWallDetector active targets & Default+Obstacle mask");
+                        cwd.frontCamera = frontChoiceCam;
+                        cwd.playerTransform = tpc.transform;
+                        cwd.obstacleLayer |= (1 << 0) | (1 << 12);
+                        var activeDm = FindPreferredActive<DialogueManager>();
+                        if (activeDm != null && activeDm.choicePanels != null && activeDm.choicePanels.Length >= 2)
+                        {
+                            cwd.mainCanvas = activeDm.choicePanels[0];
+                            cwd.frontCanvas = activeDm.choicePanels[1];
+                        }
+                        EditorUtility.SetDirty(cwd);
+                        actions.Add($"Updated ChoiceWallDetector on {GetPath(cwd.transform)} mask={cwd.obstacleLayer.value}");
+                    }
+                }
+
+                // Frame MainChoiceCanvas & FrontChoiceCanvas cleanly in open screen half without overlapping characters or flipping text
+                var dmForPanels = FindPreferredActive<DialogueManager>();
+                if (dmForPanels != null && dmForPanels.choicePanels != null)
+                {
+                    foreach (var cp in dmForPanels.choicePanels)
+                    {
+                        if (cp == null) continue;
+                        var rt = cp.GetComponent<RectTransform>();
+                        bool isFrontCanvas = cp.name.IndexOf("Front", StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (rt != null)
+                        {
+                            Undo.RecordObject(rt, $"Position {cp.name} in open choice zone");
+                            rt.anchoredPosition = isFrontCanvas ? new Vector2(4.6f, -0.55f) : new Vector2(-6.0f, -0.55f);
+                            rt.localEulerAngles = isFrontCanvas ? new Vector3(0f, 180f, 0f) : Vector3.zero;
+                            EditorUtility.SetDirty(rt);
+                        }
+                        var panelTr = cp.transform.Find("Panel") as RectTransform;
+                        if (panelTr != null)
+                        {
+                            Undo.RecordObject(panelTr, $"Offset {cp.name}/Panel");
+                            panelTr.anchoredPosition = isFrontCanvas ? new Vector2(0f, 77.5f) : new Vector2(-80f, 77.5f);
+                            EditorUtility.SetDirty(panelTr);
+                        }
+                    }
+                    actions.Add("Positioned MainChoiceCanvas (-6.0, -0.55) & rotated FrontChoiceCanvas (0,180,0) for readable non-overlapping choices");
+                }
+            }
+
+            // 4. Rebuild 5 moving SENSEI stations using Warrior Idle (1).fbx rig (no T-pose) & active DialogueCam/MainChoiceCam
+            SetupMovingSenseiStations(tpc, d1, d2, d3, d4, d5, actions);
+
+            // Keep FadePanel on top
+            if (playerCanvas != null)
+            {
+                Transform fp = playerCanvas.transform.Find("FadePanel");
+                if (fp != null) fp.SetAsLastSibling();
+            }
+
+            Undo.CollapseUndoOperations(undoGroup);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            actions.Add($"Saved {TutorialScenePath}");
+
+            return "{\"status\":\"ok\",\"scene\":\"" + Esc(scene.name) + "\",\"actions\":[\"" +
+                   string.Join("\",\"", actions.ConvertAll(Esc)) + "\"]}";
         }
     }
 }

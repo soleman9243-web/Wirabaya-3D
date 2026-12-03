@@ -38,6 +38,7 @@ public class SaveManager : MonoBehaviour
 
     // Flag agar restore hanya dilakukan sekali setelah scene load
     private SaveData pendingLoadData = null;
+    public bool IsRestoringSave => pendingLoadData != null;
 
     // Event untuk UI subscribe
     public event Action<SaveData> OnSaveCompleted;
@@ -137,11 +138,18 @@ public class SaveManager : MonoBehaviour
         }
 
         SaveData data = CollectSaveData(SaveType.AutoSave, chapter);
-        string fileName = SaveFileHandler.GetAutoSaveFileName(chapter.chapterId);
+        int chId = chapter != null ? chapter.chapterId : ResolveFallbackChapterId(data.sceneName);
+        if (chapter == null)
+        {
+            data.chapterId = chId;
+            data.chapterTitle = ResolveFallbackChapterTitle(data.sceneName);
+            data.saveId = $"autosave_chapter{chId}";
+        }
+        string fileName = SaveFileHandler.GetAutoSaveFileName(chId);
 
         if (SaveFileHandler.Save(fileName, data))
         {
-            Debug.Log($"[SaveManager] AUTO SAVE berhasil — {chapter.chapterTitle}");
+            Debug.Log($"[SaveManager] AUTO SAVE berhasil — {data.chapterTitle}");
             OnSaveCompleted?.Invoke(data);
             ShowAutoSaveIcon();
         }
@@ -201,7 +209,8 @@ public class SaveManager : MonoBehaviour
             return;
         }
 
-        // Simpan data — SaveManager persist (DDOL) jadi aman
+        // Reset pause/cutscene locks & simpan data
+        StoryFlowState.ResetGlobalTimeAndLocks();
         pendingLoadData = data;
         playTimeAccumulator = data.playTime;
 
@@ -300,8 +309,11 @@ public class SaveManager : MonoBehaviour
         }
         else
         {
-            data.chapterId = -1;
-            data.chapterTitle = "Unknown Chapter";
+            data.chapterId = ResolveFallbackChapterId(data.sceneName);
+            data.chapterTitle = ResolveFallbackChapterTitle(data.sceneName);
+            data.saveId = type == SaveType.AutoSave
+                ? $"autosave_chapter{data.chapterId}"
+                : data.saveId;
             data.isCutscene = false;
         }
 
@@ -339,6 +351,23 @@ public class SaveManager : MonoBehaviour
         }
 
         Debug.Log($"[SaveManager] Found {providers.Count} save data providers");
+    }
+
+    private static int ResolveFallbackChapterId(string sceneName)
+    {
+        if (string.IsNullOrEmpty(sceneName)) return 0;
+        if (sceneName.IndexOf("Tutorial", StringComparison.OrdinalIgnoreCase) >= 0) return 0;
+        if (sceneName.IndexOf("Boss", StringComparison.OrdinalIgnoreCase) >= 0) return 2;
+        return 1;
+    }
+
+    private static string ResolveFallbackChapterTitle(string sceneName)
+    {
+        if (string.IsNullOrEmpty(sceneName)) return "Perjalanan Wirabaya";
+        if (sceneName.IndexOf("Tutorial", StringComparison.OrdinalIgnoreCase) >= 0) return "Prolog: Pelataran Pengawal";
+        if (sceneName.IndexOf("Boss", StringComparison.OrdinalIgnoreCase) >= 0) return "Penjaga Bunga Penawar";
+        if (sceneName.IndexOf("Alur 1", StringComparison.OrdinalIgnoreCase) >= 0) return "Babak I: Desa & Rimba";
+        return sceneName;
     }
 
     /// <summary>

@@ -254,6 +254,18 @@ public static class LiveSocketBridge
             {
                 jsonResponse = Wirabaya.EditorTools.TutorialSceneWiringTool.InspectTutorialScene();
             }
+            else if (req.Path == "/audit_tutorial_choices")
+            {
+                jsonResponse = Wirabaya.EditorTools.TutorialSceneWiringTool.AuditTutorialChoicesComparison();
+            }
+            else if (req.Path == "/play_choice_audit")
+            {
+                jsonResponse = Wirabaya.EditorTools.TutorialSceneWiringTool.StartPlayChoiceAudit();
+            }
+            else if (req.Path == "/fix_tutorial_choices")
+            {
+                jsonResponse = Wirabaya.EditorTools.TutorialSceneWiringTool.FixTutorialChoicesAndActiveWiring();
+            }
             else if (req.Path == "/restore_tutorial_lighting")
             {
                 jsonResponse = Wirabaya.EditorTools.TutorialSceneWiringTool.RestoreOriginalLightingOnly();
@@ -277,6 +289,78 @@ public static class LiveSocketBridge
             else if (req.Path == "/verify_guard_setup")
             {
                 jsonResponse = Wirabaya.EditorTools.GuardSetupTool.VerifyGuardPrefabAndScene();
+            }
+            else if (req.Path == "/inspect_mainmenu")
+            {
+                jsonResponse = Wirabaya.EditorTools.MainMenuSetupTool.InspectMainMenu();
+            }
+            else if (req.Path == "/setup_mainmenu_full")
+            {
+                jsonResponse = Wirabaya.EditorTools.MainMenuSetupTool.SetupMainMenuAndCutsceneFull();
+            }
+            else if (req.Path == "/verify_mainmenu")
+            {
+                jsonResponse = Wirabaya.EditorTools.MainMenuSetupTool.VerifyMainMenuSetup();
+            }
+            else if (req.Path == "/capture_mainmenu_previews")
+            {
+                jsonResponse = Wirabaya.EditorTools.MainMenuSetupTool.CaptureMainMenuPreviews();
+            }
+            else if (req.Path == "/inspect_all_targets")
+            {
+                jsonResponse = Wirabaya.EditorTools.Alur1TabibBossTool.InspectAllPresentationTargets();
+            }
+            else if (req.Path == "/inspect_boss_unity_detail")
+            {
+                jsonResponse = Wirabaya.EditorTools.Alur1TabibBossTool.InspectBossUnityDetail();
+            }
+            else if (req.Path == "/setup_alur1_tabib_boss_full")
+            {
+                jsonResponse = Wirabaya.EditorTools.Alur1TabibBossTool.SetupAlur1TabibBossAndAudioFull();
+            }
+            else if (req.Path == "/verify_all_flow")
+            {
+                jsonResponse = Wirabaya.EditorTools.Alur1TabibBossTool.VerifyAllFlowAndAudio();
+            }
+            else if (req.Path == "/capture_tabib_boss_previews")
+            {
+                jsonResponse = Wirabaya.EditorTools.Alur1TabibBossTool.CaptureTabibBossPreviews();
+            }
+            else if (req.Path == "/play_smoke")
+            {
+                jsonResponse = Wirabaya.EditorTools.Alur1TabibBossTool.StartPlaySmokeTest(req.Body);
+            }
+            else if (req.Path == "/setup_layered_sfx")
+            {
+                jsonResponse = Wirabaya.EditorTools.LayeredSfxSetupTool.SetupAllLayeredSfxAndVfx();
+            }
+            else if (req.Path == "/verify_layered_sfx")
+            {
+                jsonResponse = Wirabaya.EditorTools.LayeredSfxSetupTool.VerifyLayeredSfxAndVfx();
+            }
+            else if (req.Path == "/inspect_alur1_full")
+            {
+                jsonResponse = Wirabaya.EditorTools.FullFlowSetupTool.InspectAlur1FullLayout();
+            }
+            else if (req.Path == "/setup_full_flow")
+            {
+                jsonResponse = Wirabaya.EditorTools.FullFlowSetupTool.SetupFullFlowAllScenes();
+            }
+            else if (req.Path == "/verify_full_flow")
+            {
+                jsonResponse = Wirabaya.EditorTools.FullFlowSetupTool.VerifyFullFlow();
+            }
+            else if (req.Path == "/play_full_flow_audit")
+            {
+                jsonResponse = Wirabaya.EditorTools.FullFlowSetupTool.StartPlayFullFlowAudit(req.Body);
+            }
+            else if (req.Path == "/inspect_boss")
+            {
+                jsonResponse = Wirabaya.EditorTools.FullFlowSetupTool.InspectBossScenePhysics();
+            }
+            else if (req.Path == "/play_full_flow_status")
+            {
+                jsonResponse = Wirabaya.EditorTools.FullFlowSetupTool.GetPlayFullFlowAuditStatus();
             }
             else if (req.Path == "/execute")
             {

@@ -142,11 +142,8 @@ public class RockProjectile : MonoBehaviour
             }
         }
 
-        // Spawn impact VFX (Efek ledakan)
-        if (impactVfxPrefab != null)
-        {
-            Instantiate(impactVfxPrefab, impactPos, Quaternion.identity);
-        }
+        // Spawn impact VFX + layered impact audio via persistent pool sebelum Destroy
+        LayeredSfxPlayer.SpawnImpactVfx(impactVfxPrefab, impactPos, Quaternion.identity, "BoarRockImpact", 4f);
 
         // Hancurkan batu SEKEKITA setelah mendarat
         Destroy(gameObject);

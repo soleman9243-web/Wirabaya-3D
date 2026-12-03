@@ -366,10 +366,7 @@ public class EnemyAI : MonoBehaviour
     // --- Freeflow Combat ---
     public void SpawnHitVfx(Vector3 Pos_)
     {
-        if (hitVfx != null)
-        {
-            Instantiate(hitVfx, Pos_, Quaternion.identity);
-        }
+        LayeredSfxPlayer.SpawnImpactVfx(hitVfx, Pos_ + Vector3.up * 1.1f, Quaternion.identity, "ImpactFleshSpark", 3f);
     }
 
     public void ActiveTarget(bool isActive)

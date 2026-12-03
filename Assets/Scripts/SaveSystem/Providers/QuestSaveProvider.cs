@@ -93,6 +93,8 @@ public class QuestSaveProvider : MonoBehaviour, ISaveDataProvider
 
                 qm.currentQuest = instance;
                 Debug.Log($"[QuestSaveProvider] Restored quest: {data.currentQuestId}");
+                qm.onQuestStarted?.Invoke(questData);
+                qm.onQuestUpdated?.Invoke(questData);
             }
             else
             {

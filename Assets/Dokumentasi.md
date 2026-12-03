@@ -5130,13 +5130,20 @@ Sesi ini menyelesaikan seluruh 12 poin permintaan penyempurnaan pada scene `Asse
 - Merombak `Assets/Alur/Tutorial.unity` mengikuti struktur `Assets/Scenes/Tutorial_Playground.unity` sambil mempertahankan `Assets/Alur/Alur 1.unity` tetap terpisah (dengan pengaman scene target eksplisit).
 - Menambahkan uji fitur lengkap bertahap dan kontrol pemain:
   1. **Briefing `SENSEI_Pos1`** (`[F]`, mempertahankan posisi manual & skala `0.3832389`, `Npc_Animator 1`, `Warrior Idle (1)Avatar`, membersihkan cabang dialog placeholder `"aaa"`).
-  2. **Tes Gerak Dasar Berurutan** via `TutorialFeatureCoach.cs`: **WASD** (berjalan) $ightarrow$ **Sprint (`Left Shift`)** (berlari) $ightarrow$ **Jump (`Space`)** (lompat), disertai kartu petunjuk UI `TutorialHintCard` berfont `Cinzel-Bold` & `Caudex-Regular`.
+  2. **Tes Gerak Dasar Berurutan** via `TutorialFeatureCoach.cs`: **WASD** (berjalan) $
+ightarrow$ **Sprint (`Left Shift`)** (berlari) $
+ightarrow$ **Jump (`Space`)** (lompat), disertai kartu petunjuk UI `TutorialHintCard` berfont `Cinzel-Bold` & `Caudex-Regular`.
   3. **Tes Parkour 5 Tahapan**: Memasang `QuestTriggerArea` (`obj_Tut_Parkour`, target `5`) + beacon visual di `Obstacle1`–`Obstacle5` pada `TUTORIAL GORUND`.
   4. **Tes Nyusun Api Unggun + Guard Pengganggu**: Memindahkan `CampfireBuilder` ke `(-189.00, 57.17, 386.50)`, menambahkan `SphereCollider` trigger & menyamakan jumlah target kayu dengan `woodPieces.Length` (`8` kayu `TutorialWood_1..8` dengan `Item_WoodTutorial`), serta menempatkan `Guard_Pengganggu` (`Enemy.prefab` + `TutorialNyusunDisruptor.cs`) berpatroli di sekitar tumpukan kayu/api unggun.
-  5. **Pos `SENSEI_Pos2` $ightarrow$ Stealth Takedown (`[E]`)**: `Guard_Stealth` (`Enemy.prefab`, `MannequinVisionRenderer` kerucut merah) di `(-200, 57.17, 372)`.
-  6. **Pos `SENSEI_Pos3` $ightarrow$ Tarik Pedang `[R]` & Parry `[Klik Kanan]`**: Menonaktifkan `SnapTrapSkill` (agar tombol `R` tidak bentrok), memasang `SwordInHand` (`medievalSword`), sarung pinggang kiri, `RuntimeFingerGripIK`, dan `ParryIndicator` (`INDICATOR UI@2x.png`), serta memperbaiki petunjuk tombol ke `[Klik Kanan]`.
-  7. **Pos `SENSEI_Pos4` $ightarrow$ Battle 3 Guard Samsak + Skill**: Memasang **3 Guard** (`Guard_Battle_1..3` memakai `Enemy.prefab` dari Playground) dengan coaching seluruh kontrol tempur (**Quick Attack** `[Klik Kiri]`, **Heavy** `[Tahan Klik Kiri]`, **Parry** `[Klik Kanan]`, **Lock** `[Tab]`, **Charge Mana** `[C]`, **Skill Buaya** `[B]`, **Awakening** `[V]`).
-  8. **Pos `SENSEI_Pos5` $ightarrow$ Transisi ke `Alur 1`**: Mendaftarkan `Assets/Alur/Tutorial.unity` dan `Assets/Alur/Alur 1.unity` ke `EditorBuildSettings`, memasang `ScreenFader`/`FadePanel`, dan menghubungkan `QuestManager.onAllQuestsCompleted` $ightarrow$ `GameSceneManager.ChangeScene("Alur 1")`.
+  5. **Pos `SENSEI_Pos2` $
+ightarrow$ Stealth Takedown (`[E]`)**: `Guard_Stealth` (`Enemy.prefab`, `MannequinVisionRenderer` kerucut merah) di `(-200, 57.17, 372)`.
+  6. **Pos `SENSEI_Pos3` $
+ightarrow$ Tarik Pedang `[R]` & Parry `[Klik Kanan]`**: Menonaktifkan `SnapTrapSkill` (agar tombol `R` tidak bentrok), memasang `SwordInHand` (`medievalSword`), sarung pinggang kiri, `RuntimeFingerGripIK`, dan `ParryIndicator` (`INDICATOR UI@2x.png`), serta memperbaiki petunjuk tombol ke `[Klik Kanan]`.
+  7. **Pos `SENSEI_Pos4` $
+ightarrow$ Battle 3 Guard Samsak + Skill**: Memasang **3 Guard** (`Guard_Battle_1..3` memakai `Enemy.prefab` dari Playground) dengan coaching seluruh kontrol tempur (**Quick Attack** `[Klik Kiri]`, **Heavy** `[Tahan Klik Kiri]`, **Parry** `[Klik Kanan]`, **Lock** `[Tab]`, **Charge Mana** `[C]`, **Skill Buaya** `[B]`, **Awakening** `[V]`).
+  8. **Pos `SENSEI_Pos5` $
+ightarrow$ Transisi ke `Alur 1`**: Mendaftarkan `Assets/Alur/Tutorial.unity` dan `Assets/Alur/Alur 1.unity` ke `EditorBuildSettings`, memasang `ScreenFader`/`FadePanel`, dan menghubungkan `QuestManager.onAllQuestsCompleted` $
+ightarrow$ `GameSceneManager.ChangeScene("Alur 1")`.
 
 ### B. Daftar File Baru & Diubah
 | Komponen | Lokasi File | Keterangan | Status |
@@ -5149,7 +5156,15 @@ Sesi ini menyelesaikan seluruh 12 poin permintaan penyempurnaan pada scene `Asse
 
 ### C. Verifikasi
 - Inspeksi `/setup_tutorial_full` & `/inspect_quest1` pada `Assets/Alur/Tutorial.unity` mengonfirmasi: `isDirty: False`, `autoStart: Q_Tutorial_Prolog`, `onAllQuestsCompleted: GameSceneManager.ChangeScene("Alur 1")`, `SENSEI_Pos1..5` & seluruh `Guard` berada tepat di lantai (`y = 57.131..57.167`), `TutorialWood_1..8` sejajar ground (`y = 57.386`), `CampfireBuilder` terpasang trigger sphere & `woodPieces = 8`, serta Volume `NavMeshSurface` ter-bake pada `TUTORIAL GORUND`.
-- **Belum dijalankan (Play Mode):** Uji coba interaktif Play Mode alur Tutorial lengkap (WASD $ightarrow$ Sprint $ightarrow$ Jump $ightarrow$ 5 Obstacle Parkour $ightarrow$ Nyusun + Guard Pengganggu $ightarrow$ Stealth `[E]` $ightarrow$ Parry `[R]+[Klik Kanan]` $ightarrow$ 3 Guard Battle + Skill $ightarrow$ fade ke `Alur 1`) serta penggantian model Guard placeholder ke aset Guard final setelah dikirim.
+- **Belum dijalankan (Play Mode):** Uji coba interaktif Play Mode alur Tutorial lengkap (WASD $
+ightarrow$ Sprint $
+ightarrow$ Jump $
+ightarrow$ 5 Obstacle Parkour $
+ightarrow$ Nyusun + Guard Pengganggu $
+ightarrow$ Stealth `[E]` $
+ightarrow$ Parry `[R]+[Klik Kanan]` $
+ightarrow$ 3 Guard Battle + Skill $
+ightarrow$ fade ke `Alur 1`) serta penggantian model Guard placeholder ke aset Guard final setelah dikirim.
 
 ---
 
@@ -5261,3 +5276,167 @@ Sesi ini menyelesaikan seluruh 12 poin permintaan penyempurnaan pada scene `Asse
   - Uji `Animator.Update` (`applyRootMotion=false`) pada `Guard_WalkForward` menghasilkan drift XZ `Hips` `[0.014, 0.022]` (sebanding / lebih rapat dari `Enemy.prefab` `[0.023, 0.031]`).
   - Scene `Tutorial.unity`: ke-6 enemy (`Guard_Pengganggu`, `Guard_Parry`, `Guard_Stealth`, `Guard_Battle_1..3`) memakai `AnimatorGuard`, `avatarValid=true`, `weaponCol=true`, `tdLookAt=mixamorig:Spine1`; `hasStrayRootGuard=false`, `rocks3Active=false`, `courtyardStoneObjects=0`, `courtyardRocksFound` kosong, `navMeshVerts=2944`.
 - **Belum dijalankan (Play Mode):** Pengujian interaktif langsung di Play Mode Editor (timing parry/serangan `Sword Guard` di layar, transisi Stagger->Recover->Locomotion saat duel, serta stealth takedown).
+
+
+---
+
+## 178. Pengaturan Alur Main Menu 3D, Settings 3D, Sekuens Pintu-Zoom-Fade, Cutscene "Asal Usul Wirabaya", & Backsound Gamelan
+
+### A. Ringkasan Perubahan
+- **1. Sekuens & Navigasi Main Menu (`Assets/Alur/Main Menu.unity`):**
+  - Menambahkan [MainMenuDirector.cs](Assets/Scripts/UI/MainMenuDirector.cs) untuk mengatur perpindahan kamera Cinemachine (`Landing` / `Main` <-> `Play` <-> `Settings`), tombol `NEW GAME` / `CONTINUE` / `LOAD GAME`, serta menjaga kursor tetap bebas (`CursorLockMode.None`).
+  - Menambahkan sekuens mulai permainan: klik mulai memutar animasi pembukaan pintu `door.001` dengan SFX `Door Open.wav`, zoom kamera `PLAY CAMERA`, `ScreenFader.FadeOut`, lalu memuat scene [CutsceneWirabaya.unity](Assets/Alur/CutsceneWirabaya.unity).
+- **2. Settings Menu 3D Main Menu (`Assets/Scripts/UI/MainMenuSettingsController.cs`):**
+  - Menyamakan perilaku panel `Settings` pada Main Menu dengan `SettingsMenuController` di scene Alur menggunakan kunci `PlayerPrefs` yang sama (`Setting_MasterVol`, `Setting_BGMVol`, `Setting_SFXVol`, `Setting_Sensitivity`, `MouseSensitivity`, `Setting_ScreenMode`, `Setting_MotionBlur`, `SmoothMotionBlurFeature.QualityLevelOverride`) beserta tombol `BACK`, tanpa membekukan `Time.timeScale` maupun `AudioListener.pause`.
+- **3. Cutscene Narasi Tertulis (`Assets/Alur/CutsceneWirabaya.unity`) & Backsound Gamelan:**
+  - Membangun [WirabayaOriginCutscene.cs](Assets/Scripts/Story/WirabayaOriginCutscene.cs) untuk menyajikan 5 slide lore *"Asal Usul Wirabaya"* (aksara Jawa, heading `Cinzel`, teks `Caudex` bertipe typewriter, tombol Skip `[Esc]`, dan transisi fade ke [Tutorial.unity](Assets/Alur/Tutorial.unity)).
+  - Memasang musik latar Gamelan Jawa (`BGM_1` pada `Assets/Resources/AudioManager.prefab`) dan menyusun urutan `EditorBuildSettings` (`Main Menu` -> `CutsceneWirabaya` -> `Tutorial` -> `Alur 1` -> `Boss`).
+
+### B. Daftar File Utama
+| Komponen | Lokasi File | Peran |
+| :--- | :--- | :--- |
+| **Director Main Menu** | `Assets/Scripts/UI/MainMenuDirector.cs` | State kamera menu, integrasi Continue/Load, sekuens pintu & zoom-fade ke cutscene |
+| **Settings Main Menu** | `Assets/Scripts/UI/MainMenuSettingsController.cs` | Sinkronisasi volume, sensitivitas, mode layar, & motion blur via `PlayerPrefs` |
+| **Cutscene Lore** | `Assets/Scripts/Story/WirabayaOriginCutscene.cs` | Narasi tertulis 5 slide Asal Usul Wirabaya + transisi ke `Tutorial` |
+| **Editor Tool & Scenes** | `Assets/Editor/MainMenuSetupTool.cs`, `Assets/Alur/Main Menu.unity`, `Assets/Alur/CutsceneWirabaya.unity` | Pembuatan & verifikasi visual layout UI Main Menu & scene cutscene |
+
+### C. Verifikasi
+- `/verify_mainmenu` pada `Main Menu.unity` & preview visual (`01_MainMenu.png`, `02_PlayMenu.png`, `03_SettingsMenu.png`) memastikan seluruh referensi director, settings, fader, Gamelan `BGM_1`, dan tombol `CONTINUE`/`NEW GAME`/`LOAD GAME`/`BACK` aktif serta rapi.
+
+---
+
+## 179. Lanjutan Misi Alur 1 (`Nenek -> Tabib -> Gerbang Boss`), Penyempurnaan `Alur/Boss.unity`, Pengisian Slot SFX Kosong, & Uji Play Mode
+
+### A. Ringkasan Perubahan
+- **1. Penataan Ulang Rantai Quest Akhir `Alur 1.unity` (Tidak Langsung dari Nenek ke Boss):**
+  - Membuat [QAlur1_Quest4_NenekTabib.asset](Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest4_NenekTabib.asset) (`alur1_quest_04_nenek_tabib`, hanya berisi objektif `obj_BicaraNenek2`) dan mengganti dialog override `NPC_Nenek` dengan [Act1_Alur1_NenekKeTabib.asset](Assets/ScriptableObject/Quests/Alur1/Act1_Alur1_NenekKeTabib.asset) agar Nenek mengarahkan Wirabaya menemui **Tabib** di selatan desa.
+  - Menyusun ulang `QuestDatabase.allQuests` menjadi 5 quest berurutan (`QAlur1_Quest1`, `QAlur1_Quest2`, `QAct1Prototype 3`, `QAlur1_Quest4_NenekTabib`, `QAlur1_Quest5_Tabib`), dan menghapus persistent listener lama `onAllQuestsCompleted` yang sebelumnya mengarah ke `3ProtSceneAct1`.
+- **2. Penyempurnaan NPC Tabib (`Warrior Idle (1)` di `Alur 1.unity`):**
+  - Mengonfigurasi `Warrior Idle (1)` (koordinat `[-358.403, 38.339, -102.819]`) dengan `Animator` (`Assets/8-12-2026/Npc_Animator 1.controller`, `Warrior Idle (1)Avatar` Humanoid valid, `applyRootMotion = false`, `AlwaysAnimate`), layer `Interactable (7)`, `CapsuleCollider`, area trigger `BoxCollider`, kamera dialog khusus `TabibDialogueCam`, [Act1_Alur1_Tabib.asset](Assets/ScriptableObject/Quests/Alur1/Act1_Alur1_Tabib.asset), serta `InteractObject ("Bicara dengan Tabib", requireCompletedObjectiveId = "obj_BicaraNenek2")` -> `NPCDialogueTrigger.StartDialogue` (`completeObjectiveIdOnEnd = "obj_TemuiTabib"`).
+- **3. Trigger Gerbang Boss (`BossPortalTrigger.cs`) & Konfigurasi `Assets/Alur/Boss.unity`:**
+  - Membangun [BossPortalTrigger.cs](Assets/Scripts/Quest/BossPortalTrigger.cs) dan menempatkan `GerbangArenaBoss` (`[-384, terrainY, -108]`) dengan material `Mat_GerbangBatu.mat` / `Mat_GerbangEmas.mat`, lampu penanda, `InteractObject`, serta transisi `GameSceneManager.ChangeScene("Boss")` setelah `obj_MenujuBungaBoss` / `obj_TemuiTabib` terpenuhi.
+  - Memperbaiki `Assets/Alur/Boss.unity`: menghubungkan `BoarBossAI.player = PlayerArmature` & `bossUI = BossManager`, mengisi `BossArenaManager.boarBossAI = BoarBoss` (`bossAI = null`, `nextSceneName = "Main Menu"`, `delayBeforeNextScene = 5`, `objectiveToComplete = "obj_BossPenjagaBunga"`), menyetel `QuestDatabase` + `QuestManager.autoStartQuest = QAlur1_Quest6_Boss`, mengonfirmasi `BoarBoss` (Layer `10`) tercakup dalam `PlayerControl.enemyLayer` (`mask: 1536`), dan memasang [BossSceneFlowHelper.cs](Assets/Scripts/Enemy/Boss/BossSceneFlowHelper.cs) (`Action 1 (Loop).wav` saat bertarung, `Victory.wav` & banner kemenangan saat Boar kalah, serta memulihkan cursor & Gamelan saat keluar).
+- **4. Pengisian Slot SFX Kosong & Guard Kualitas Scene:**
+  - Mengisi seluruh clip `Assets/ScriptableObject/Parkour/*.asset` (`ClimbUp`, `JumpUp`, `VaultBox`, `VaultFence`, `VaultLongFence`), `ThirdPersonController` (`JumpAudioClip`, `LandingAudioClip`, `BushRustleAudioClips`), `PlayerCameraController.sprintAudioClip`, `PlayerTakedown`, `ParkourController`, `CampfireDamageZone`, `InteractDoor`, `ChapterBannerUI`, `RegionDiscoveryUI`, serta sumber audio lingkungan di `Alur 1.unity` & `Assets/Alur/Boss.unity`.
+  - Merapikan `Assets/Resources/AudioManager.prefab` & `AudioManager` scene lokal (`BGM_1` Gamelan + `ButtonClick`, `QuestUpdate`, `PortalEnter`, `BossVictory`) serta menambahkan null guard pada `Awake()`/`Update()` di [QualitySettingsController.cs](Assets/Scripts/_ThirdParty_FantasyKingdom/QualitySettingsController.cs) untuk mencegah `NullReferenceException` saat Play Mode `Main Menu`.
+
+### B. Daftar File Diubah / Dibuat
+| Komponen | Lokasi File | Perubahan Utama |
+| :--- | :--- | :--- |
+| **Portal Trigger Boss** | `Assets/Scripts/Quest/BossPortalTrigger.cs` | Gating objektif Tabib + fade transisi SFX menuju `Boss` |
+| **Helper Arena Boss** | `Assets/Scripts/Enemy/Boss/BossSceneFlowHelper.cs` | BGM pertarungan, SFX & banner kemenangan, manajemen cursor & BGM |
+| **Data Quest & Dialog** | `Assets/ScriptableObject/Quests/Alur1/QAlur1_Quest4_NenekTabib.asset`, `QAlur1_Quest5_Tabib.asset`, `QAlur1_Quest6_Boss.asset`, `Act1_Alur1_NenekKeTabib.asset`, `Act1_Alur1_Tabib.asset` | Alur cerita Nenek -> Tabib -> Penjaga Bunga Penawar + materi `Mat_GerbangBatu`/`Emas` |
+| **Parkour & Audio Prefab** | `Assets/ScriptableObject/Parkour/*.asset`, `Assets/Resources/AudioManager.prefab` | Pengisian clip parkour (`0` kosong) & daftar track `AudioManager` |
+| **Guard NRE Runtime** | `Assets/Scripts/_ThirdParty_FantasyKingdom/QualitySettingsController.cs` | Pengecekan null untuk `QualitySettingsButton`, `QualitySettingsText`, & `_inputProvider` |
+| **Editor Automation** | `Assets/Editor/Alur1TabibBossTool.cs`, `Assets/Editor/LiveSocketBridge.cs` | Setup, verifikasi audio/quest/boss, capture preview, & uji Play Mode |
+| **Scenes & Build** | `Assets/Alur/Alur 1.unity`, `Assets/Alur/Boss.unity`, `ProjectSettings/EditorBuildSettings.asset` | Tabib lengkap, gerbang arena boss, BoarBoss & audio wired, urutan 5 scene Alur aktif |
+
+### C. Verifikasi
+- `/verify_all_flow`:
+  - `mainMenu.ok = true`, `cutscene.exists = true`, `parkourEmpty = 0`
+  - `alur1`: `tabibOk = true`, `questOk = true` (`qCount = 5`, `qmListeners = 0`), `portalOk = true`, `emptyClipFields = 0`, `emptySrcFields = 0`, `emptyAudioSources = 0`
+  - `boss` (`Assets/Alur/Boss.unity`): `ok = true` (`bMgrOk = true`, `boarRefsOk = true`, `flowOk = true`, `bQuestOk = true`, `boarHittable = true` `enemyLayerMask = 1536`, `boarLayer = 10`), `emptyClipFields = 0`, `emptySrcFields = 0`, `emptyAudioSources = 0`
+- Capture preview visual (`Temp/TabibBossPreview/01_Tabib.png`, `02_BossPortal.png`, `03_BossArena.png`) memastikan framing kamera Tabib, gerbang arena, dan posisi Player vs `BoarBoss` jelas tanpa terhalang objek.
+- Uji Play Mode otomatis (`/play_smoke`, masing-masing ~2.6 detik di Play Mode):
+  - `Main Menu`: `errorCount = 0`, `dirOk = true`, `cursorFree = true`, `playingAudios = 3`
+  - `CutsceneWirabaya`: `errorCount = 0`, `warnCount = 0`, `cutsceneLoaded = true`, `playingAudios = 3`
+  - `Tutorial`: `errorCount = 0`, `playingAudios = 5`, `hasAM = true`
+  - `Alur 1`: `errorCount = 0`, `tabibPlaying = true`, `tabibDlgOk = true`, `playingAudios = 4`
+  - `Boss`: `errorCount = 0`, `curQuest = "alur1_quest_06_boss"`, `boarHp = 200`, `mgrOk = true`, `playingAudios = 4`
+- `Editor.log`: `Scripting: domain reloads=1`, bebas error kompilasi CS.
+
+## 180. Sistem Kombinasi Multi-Layer SFX, Pool Voice Anti-Macet, & Unscaled Hit/Impact VFX
+
+### A. Ringkasan Implementasi
+- **1. Mesin Pool SFX Multi-Layer (`LayeredSfxCatalog.cs`, `LayeredSfxPlayer.cs`, `VfxSpawnAudio.cs`):**
+  - Membuat [LayeredSfxCatalog.cs](Assets/Scripts/Audio/LayeredSfxCatalog.cs) (`SfxComboCue`, `SfxLayer`) serta aset [LayeredSfxCatalog.asset](Assets/Resources/LayeredSfxCatalog.asset) berisi **36 cue kombinasi** (`multiLayerCues = 36`, seluruh cue memiliki minimal 2 layer variasi clip + delay, pitch random, volume scale, & cooldown `minInterval` berbasis unscaled time).
+  - Membangun [LayeredSfxPlayer.cs](Assets/Scripts/Audio/LayeredSfxPlayer.cs) sebagai singleton `DontDestroyOnLoad` dengan **24 voice `AudioSource` round-robin independen** (`SFX_Voice_00`..`23`) sehingga suara impact tidak terpotong oleh `Destroy(gameObject)` pada proyektil/prefab VFX maupun tertimpa mutasi `pitch` 1 `AudioSource`. Penundaan sub-layer menggunakan `WaitForSecondsRealtime` sehingga kombinasi SFX dan `ForceUnscaledParticles()` (`ParticleSystem.main.useUnscaledTime = true` + `Play(true)`) tetap berjalan normal meski game masuk Hitstop (`Time.timeScale = 0f` atau `0.05f`).
+  - Menambahkan [VfxSpawnAudio.cs](Assets/Scripts/Audio/VfxSpawnAudio.cs) pada prefab efek (`Assets/Prefabs/SFXEffect/*.prefab`) agar setiap VFX yang di-instantiate otomatis memastikan unscaled particle simulation dan langsung memicu kombinasi SFX terkait.
+- **2. Upgrade Caller Gameplay, Combat, VFX, Lingkungan, & UI:**
+  - Memperbarui [AnimationSoundPlayer.cs](Assets/Scripts/Audio/AnimationSoundPlayer.cs) agar `PlayRandomFromGroup` & `PlaySoundByName` memutar kombinasi cue (`LayeredSfxPlayer.PlayCue` + `PlayClipBlend`) lewat voice pool.
+  - Menambah/menggabungkan SFX multi-layer & unscaled impact VFX pada: [PlayerControl.cs](Assets/Scripts/Player/FreeflowCombat/PlayerControl.cs) (`SwingLight`, `SwingHeavy`, `HitAwakened`, `HitSwordHeavy`, `HitSwordLight`), [PlayerParry.cs](Assets/Scripts/Player/PlayerParry.cs) (`ParrySwing`, `ParrySuccess`), [EnemyAI.cs](Assets/Scripts/Enemy/EnemyAI.cs) (`ImpactFleshSpark`), [BossAI.cs](Assets/Scripts/Enemy/Boss/BossAI.cs) & [BoarBossAI.cs](Assets/Scripts/Enemy/Boss/Boar/BoarBossAI.cs) (`ImpactArmorHeavy`, `BoarCharge`, `BoarRoar`, `BoarMelee`, `BoarDig`, `BoarDeath`), [RockProjectile.cs](Assets/Scripts/Enemy/Boss/Boar/RockProjectile.cs) (`BoarRockImpact` diputar sebelum `Destroy(gameObject)`), [PlayerStatus.cs](Assets/Scripts/Player/PlayerStatus.cs) (`PlayerHurt`), serta [CrocodileTrap.cs](Assets/Scripts/Player/CrocodileTrap.cs) (`TrapSnap` + dukungan damage `BoarBossAI`).
+  - Mengarahkan pergerakan, parkour, takedown, minigame, portal, dan UI ke pool multi-layer: [ThirdPersonController.cs](Assets/StarterAssets/ThirdPersonController/Scripts/ThirdPersonController.cs) (`PlayerJump`, `PlayerLand`), [PlayerCameraController.cs](Assets/Scripts/Camera/PlayerCameraController.cs) (`SprintWhoosh`), [PlayerTakedown.cs](Assets/Scripts/Player/TakedownSystem/PlayerTakedown.cs) (`TakedownStart` + `TakedownImpact`), [ParkourController.cs](Assets/Scripts/Player/ParkourMovement/ParkourController.cs) (`ParkourVault`), [TreeCuttingMinigame.cs](Assets/Scripts/Minigames/TreeCuttingMinigame.cs) (`TreeChopHit`, `TreeChopFail`), [CampfireDamageZone.cs](Assets/Scripts/Quest/CampfireQuest/CampfireDamageZone.cs) (`CampfireBurn` tanpa menumpuk clip loop 8 detik), [Door.cs](Assets/Scripts/Interfaces/Door.cs) (`DoorOpen`, `DoorClose`), [BossPortalTrigger.cs](Assets/Scripts/Quest/BossPortalTrigger.cs) (`PortalEnter`), [BossSceneFlowHelper.cs](Assets/Scripts/Enemy/Boss/BossSceneFlowHelper.cs) (`BossVictory`), [ChapterBannerUI.cs](Assets/Scripts/UI/ChapterBannerUI.cs), [RegionDiscoveryUI.cs](Assets/Scripts/UI/RegionDiscoveryUI.cs), dan [TutorialFeatureCoach.cs](Assets/Scripts/Tutorial/TutorialFeatureCoach.cs) (`UINotify`, `UIConfirm` dengan `ignoreListenerPause = true`).
+- **3. Editor Tooling (`LayeredSfxSetupTool.cs`):**
+  - Membuat [LayeredSfxSetupTool.cs](Assets/Editor/LayeredSfxSetupTool.cs) dan mendaftarkan `/setup_layered_sfx` & `/verify_layered_sfx` di [LiveSocketBridge.cs](Assets/Editor/LiveSocketBridge.cs) untuk membangun `LayeredSfxCatalog.asset`, memperbarui 24 prefab VFX (`useUnscaledTime = true`), mengaitkan `hitVfx` & `VfxSpawnAudio`, serta menyuntikkan fallback grup `AnimationSoundPlayer` pada `PlayerArmature.prefab`, `Tutorial.unity`, `Alur 1.unity`, dan `Boss.unity`.
+
+### B. Daftar File Diubah / Dibuat
+| Komponen | Lokasi File | Perubahan Utama |
+| :--- | :--- | :--- |
+| **Katalog & Pool Audio** | `Assets/Scripts/Audio/LayeredSfxCatalog.cs`, `LayeredSfxPlayer.cs`, `VfxSpawnAudio.cs`, `Assets/Resources/LayeredSfxCatalog.asset` | 36 cue multi-layer, 24 voice `AudioSource` pool, unscaled delay & particle helper |
+| **Audio Animasi & VFX** | `Assets/Scripts/Audio/AnimationSoundPlayer.cs`, `Assets/Prefabs/SFXEffect/*.prefab`, `Prefabs/Boar Boss/Boar_DashTrail_VFX.prefab`, `Prefabs/SnapTrap_VFX.prefab` | Routing multi-layer cue + `VfxSpawnAudio` + `useUnscaledTime = true` |
+| **Combat, Boss & Player** | `PlayerControl.cs`, `PlayerParry.cs`, `EnemyAI.cs`, `BossAI.cs`, `BoarBossAI.cs`, `RockProjectile.cs`, `PlayerStatus.cs`, `CrocodileTrap.cs`, `PlayerTakedown.cs`, `ParkourController.cs`, `PlayerCameraController.cs`, `ThirdPersonController.cs` | Integrasi cue swing/impact/takedown/parkour/gerak & unscaled hit VFX |
+| **Dunia, Quest & UI** | `TreeCuttingMinigame.cs`, `CampfireDamageZone.cs`, `Door.cs`, `BossPortalTrigger.cs`, `BossSceneFlowHelper.cs`, `ChapterBannerUI.cs`, `RegionDiscoveryUI.cs`, `TutorialFeatureCoach.cs` | Kombinasi SFX lingkungan/UI tahan pause (`ignoreListenerPause = true`) |
+| **Editor & Verifikasi** | `Assets/Editor/LayeredSfxSetupTool.cs`, `Assets/Editor/Alur1TabibBossTool.cs`, `Assets/Editor/LiveSocketBridge.cs` | Endpoint setup/verifikasi multi-layer + `AppendHitstopSfxVfxProbe` |
+| **Prefab & Scene** | `Assets/Prefabs/PlayerArmature.prefab`, `Assets/Alur/Tutorial.unity`, `Assets/Alur/Alur 1.unity`, `Assets/Alur/Boss.unity` | Wiring group SFX tambahan & slot `hitVfx` |
+
+### C. Verifikasi
+- `/setup_layered_sfx` & `/verify_layered_sfx`:
+  - `ok = true`, `cues = 36`, `multiLayerCues = 36`, `emptyClipCount = 0`, `vfxWithAudio = 22`, `vfxMissingUnscaled = 0`, `vfxPrefabsUpdated = 24`, `charPrefabsUpdated = 1`, `scenesUpdated = 3`.
+- `/verify_all_flow`:
+  - `mainMenu.ok = true`, `cutscene.exists = true`, `parkourEmpty = 0`
+  - `alur1`: `tabibOk = true`, `questOk = true` (`qCount = 5`, `qmListeners = 0`), `portalOk = true`, `emptyClipFields = 0`, `emptySrcFields = 0`, `emptyAudioSources = 0`
+  - `boss`: `ok = true` (`bMgrOk = true`, `boarRefsOk = true`, `flowOk = true`, `bQuestOk = true`, `boarHittable = true`, `enemyLayerMask = 1536`, `boarLayer = 10`, `emptyClipFields = 0`, `emptySrcFields = 0`, `emptyAudioSources = 0`)
+- `/play_smoke` (~2.6 detik Play Mode per scene):
+  - `Main Menu`: `errorCount = 0`, `playingAudios = 3`, `hasAM = true`, `dirOk = true`, `cursorFree = true`
+  - `Tutorial`: `errorCount = 0`, `playingAudios = 5`, `hasAM = true`
+  - `Alur 1`: `errorCount = 0`, `playingAudios = 3`, `hasAM = true`, `tabibPlaying = true`, `tabibDlgOk = true`, probe Hitstop `Time.timeScale = 0`: `pooledVoicesActive = 6`, `vfxUnscaledOk = true`, `vfxPlaying = true`
+  - `Boss` (sesi bersih Unity Editor `PID 12960` setelah relaunch, karena pergantian berulang scene terrain berat dengan `Reload Domain disabled` sebelumnya sempat memicu hang native `BoxCollider`/`TerrainCollider`): `errorCount = 0`, `playingAudios = 4`, `hasAM = true`, `curQuest = "alur1_quest_06_boss"`, `boarHp = 200`, `mgrOk = true`, probe Hitstop `Time.timeScale = 0`: `pooledVoicesActive = 6`, `vfxUnscaledOk = true`, `vfxPlaying = true`
+
+
+---
+
+## 181. Audit & Perbaikan Menyeluruh Sistem Choice Dialogue & Sensei di Tutorial
+
+### A. Akar Masalah yang Ditemukan (Systematic Debugging)
+1. **Duplikasi `PlayerManager` / `GameManager` Nonaktif & Wiring Stasiun Sensei:**
+   - Pada `Assets/Alur/Tutorial.unity`, ditemukan objek ganda `PlayerManager` nonaktif di bawah `ALIVE ---------------------` serta duplikasi `GameManager`. Pemanggilan `FindFirstObjectByType<T>(FindObjectsInactive.Include)` pada tool wiring sebelumnya mengikat `NPCDialogueTrigger.playerCamera` (`DialogueCam`) & `choiceCamera` (`MainChoiceCam`) pada `SENSEI_Pos1`–`5` ke instance nonaktif, sehingga `ShowChoices()` menaikkan prioritas VCam nonaktif sementara `ChoiceWallDetector` aktif mematikan `MainChoiceCanvas` & `FrontChoiceCanvas` setiap frame (*softlock* pilihan tidak muncul).
+2. **Deteksi Tembok Layer 0 (`Default`) & Framing/Orientasi Choice Canvas:**
+   - Dinding di Tutorial berada pada Layer `0 (Default)`, sedangkan `ChoiceWallDetector.obstacleLayer` sebelumnya hanya memakai `4096` (`1 << 12`, `Obstacle`), sehingga terhalang tembok tidak memicu fallback ke `FrontChoiceCam`.
+   - Posisi `MainChoiceCanvas` (`-2.15, -0.75`) menimpa siluet karakter, `FrontChoiceCanvas` memiliki rotasi menghadap `+Z` (menyebabkan teks terbalik/cermin saat `FrontChoiceCam` aktif), `ButtonHoverFade` berawal transparan, dan `ShowChoices()` belum memanggil `LayoutRebuilder.ForceRebuildLayoutImmediate`.
+3. **Pose T-Pose pada `SENSEI_Pos1`–`5`:**
+   - `SENSEI_Pos1` memakai controller `Assets/8-12-2026/Npc_Animator 1.controller` (state `Npc_Idle` mengarah ke klip `Warrior Idle (1).fbx` yang berpose T-pose `lArmRot=(10.6, 7.1, 0.2)`), bukan `Assets/Asset/Animation/Npc/Npc_Animator.controller` (`Npc_Idle.anim` + `Npc_Talk.fbx`).
+
+### B. Perubahan Kode & Scene
+| Komponen | Lokasi File | Perubahan Utama |
+| :--- | :--- | :--- |
+| **Choice UI & Hover** | `Assets/Scripts/Dialogue/DialogueManager.cs` | Tambah `Canvas.ForceUpdateCanvases()` + `LayoutRebuilder.ForceRebuildLayoutImmediate` di `ShowChoices()`; `ButtonHoverFade` dengan `restingAlpha = 0.65f` & `hoverAlpha = 0.96f`. |
+| **Wiring & Audit Tool** | `Assets/Editor/TutorialSceneWiringTool.cs` | Tambah `FindPreferredActive<T>()`, `CleanAndGetActiveQuestManager()`, `FixTutorialChoicesAndActiveWiring()`, `AuditTutorialChoicesComparison()`, `StartPlayChoiceAudit()`, `OnChoiceAuditUpdate()`, `AppendChoiceButtonsAndDiag()`, serta `SetupMovingSenseiStations()` memakai `Warrior Idle (1).fbx` + `Npc_Animator.controller`. |
+| **HTTP Bridge** | `Assets/Editor/LiveSocketBridge.cs` | Daftarkan endpoint `/audit_tutorial_choices`, `/play_choice_audit`, dan `/fix_tutorial_choices`. |
+| **Scene Tutorial** | `Assets/Alur/Tutorial.unity` | Bersihkan instance ganda nonaktif; `ChoiceWallDetector` mask `4097` (`1 << 0 \| 1 << 12`); atur `MainChoiceCanvas` (`apos=(-6.00, -0.55)`, `Panel=(-80.00, 77.50)`) & `FrontChoiceCanvas` (`apos=(4.60, -0.55)`, `lrot=(0, 180, 0)`); rebuild `SENSEI_Pos1`–`5` (`ctrl=Npc_Animator`). |
+
+### C. Hasil Verifikasi (Setelah Edit Terakhir)
+- `/audit_tutorial_choices`: `Tutorial.unity` hanya memiliki 1 `DialogueManager` aktif, 1 `QuestManager` aktif (`autoStartQuest=Q_Tutorial_Prolog`), 1 `ChoiceWallDetector` aktif (`mask=4097`), `SENSEI_Pos1`–`5` terhubung ke `DialogueCam` & `MainChoiceCam` aktif, `FrontChoiceCanvas` `lrot=(0.0, 180.0, 0.0)`. (Catatan temuan pasif di `Alur 1.unity`: masih terdapat `FrontChoiceCanvas lrot=(2.6, 357.3, 359.0)`, duplikat `QuestManager` nonaktif, dan `ChoiceWallDetector mask=4096` karena di luar ruang lingkup Tutorial.)
+- `/play_choice_audit` (Play Mode pada `Tutorial.unity` dengan bukti tangkapan layar `choice_audit_screen.png` & `choice_audit_front.png` sebelum dibersihkan):
+  - **Tanpa halangan (`MainChoiceCam`):** `mainLiveVcam="MainChoiceCam"` (`mainPrio=20`, `frontPrio=0`, `mainCvAct=true`), `fwdDot=1.00`, `cursorLock="None"`, `cursorVis=true`, tombol `"Siap, Sensei!"` (`(537,736)..(818,794)`) & `"Apa ada pengganggu?"` (`(361,629)..(818,687)`) terdeteksi `EventSystem.RaycastAll`.
+  - **Terhalang kubus uji Layer 0 (`FrontChoiceCam`):** `frontLiveVcam="FrontChoiceCam"` (`mainPrio=20`, `frontPrio=21`, `frontCvAct=true`), `fwdDot=1.00`, tombol `RightButton(Clone)` di `(435,821)..(925,922)` & `(124,634)..(925,736)` terdeteksi `RaycastAll`, klik sukses -> `"afterClickSpeaker":"Sensei"`, `"afterClickText":"Ya. Saat nanti menyusun"`, dan progres quest berlanjut (`completed=obj_Tut_Bicara1 active=obj_Tut_Wasd`).
+  - **Animasi Sensei:** `ctrl=Npc_Animator`, `av=Warrior Idle (1)Avatar(v=True,h=True)`, `isIdle=True`, `lArmRot=(42.6, 320.5, 333.4)` (bebas T-pose).
+- `/verify_layered_sfx`: `ok=true`, `cues=36`, `multiLayerCues=36`, `emptyClipCount=0`, `vfxWithAudio=22`, `vfxMissingUnscaled=0`.
+- `/play_smoke` (`Tutorial`): `errorCount=0`, `playingAudios=6`, `hasAM=true` (tercatat 15 warning non-choice bawaan scene terkait script hilang pada objek nonaktif `Virtual Camera`, skala negatif `wall.001 (24)`, dan `RuntimeFingerGripIK`).
+
+
+---
+
+## 182. Pembangunan Ulang Alur Penuh (Sub-Project 1–4): Game Over Overlay, Parity Alur 1, Save/Load, & Epilog Pasca-Boss Raja Babi ke Gerbang Kerajaan
+
+### A. Perubahan Runtime & UI (Sub-Project 1–4)
+| Modul / Sub-Project | Lokasi File | Ringkasan Perubahan |
+| :--- | :--- | :--- |
+| **Game Over, Settings Sync & Flow State** | `Assets/Scripts/Managers/StoryFlowState.cs`, `Assets/Scripts/UI/RuntimeSettingsSync.cs`, `Assets/Scripts/UI/MajapahitUiHelper.cs`, `Assets/Scripts/UI/GameOverOverlay.cs`, `Assets/Scripts/Player/PlayerStatus.cs`, `Assets/Scripts/Managers/GameSceneManager.cs`, `Assets/Scripts/UI/MainMenuDirector.cs`, `Assets/Scripts/UI/SettingsMenuController.cs` | Tambah `GameOverOverlay` (menggantikan referensi scene `LoseScene` yang hilang dengan opsi `Ulangi Scene` & `Main Menu`); `GameSceneManager` memvalidasi `Application.CanStreamedLevelBeLoaded` sebelum load; `StoryFlowState` mengelola flag `Wirabaya_PostBossKerajaanPending` + `ResetGlobalTimeAndLocks()`; `MainMenuDirector.OnNewGameClicked` me-reset flag; `SettingsMenuController` terpasang di `Tutorial`, `Alur 1`, & `Boss` dengan tombol `SAVE / LOAD` & `MAIN MENU`. |
+| **Save/Load & Restore Hooks** | `Assets/Scripts/SaveSystem/Core/SaveManager.cs`, `Assets/Scripts/SaveSystem/Providers/StoryFlagSaveProvider.cs`, `Assets/Scripts/SaveSystem/Providers/QuestSaveProvider.cs`, `Assets/Scripts/SaveSystem/UI/PauseSavePanel.cs`, `Assets/Scripts/Quest/QuestDatabase.cs`, `Assets/Scripts/Quest/QuestManager.cs`, `Assets/Scripts/Cutscenes/Alur1IntroSequence.cs` | Aktivasi `SaveManager` + `SceneSavePoint` + provider pemain/item/quest/flag cerita pada seluruh scene alur; `PauseSavePanel` modal uGUI Majapahit untuk Auto-Save & Manual Slot 1–3 dari menu Pause; `QuestManager.Start` hanya melewati `autoStartQuest` untuk fase pasca-Boss bila berada di scene `Alur 1` dan tidak sedang memulihkan Save; `Alur1IntroSequence` melewati intro pintu saat restore save / fase pasca-Boss. |
+| **Pasca-Boss Babi & Gerbang Kerajaan** | `Assets/Scripts/Enemy/Boss/BossArenaManager.cs`, `Assets/Scripts/Enemy/Boss/Boar/BoarBossAI.cs`, `Assets/Scripts/Quest/Alur1/PostBossKerajaanDirector.cs`, `Assets/Scripts/Quest/Alur1/KerajaanGateTrigger.cs`, `Assets/Scripts/UI/EndingEpilogueOverlay.cs`, `Assets/Scripts/Dialogue/DialogueManager.cs`, `Assets/Scripts/UI/ChapterBannerUI.cs` | `BossArenaManager` kembali ke `"Alur 1"` (`triggerPostBossKerajaanFlow = true`) setelah Raja Babi kalah; `PostBossKerajaanDirector` memulai `QAlur1_Quest7_Kerajaan` (`obj_AntarBungaNenek` -> Nenek ikut via `NPCFollower` melewati penanda jalan desa `KerajaanRoadDeparture` + transisi `ScreenFader` menuju pelataran `candiBentarMajapahit` -> `KerajaanGateTrigger` dialog penjaga -> `EndingEpilogueOverlay` + kredit sebelum kembali ke `Main Menu`); perbaikan `IndexOutOfRangeException` pada `ChapterBannerUI.CompileAksaraToLatinRoutine`, `HideImmediate()` saat dialog dimulai, serta penambahan `DialogueManager.AdvanceOrSkipDialogue()`. |
+| **Fix Crash Play Mode & Hygiene** | `Assets/Scripts/Player/PlayerFootIK.cs`, `Assets/ENV TDD/tree/OAK LOD Variant.prefab`, `Assets/ENV TDD/tree/Pohon tebang.prefab` | Memindahkan pembacaan posisi IK gizmo ke cache di `OnAnimatorIK` (`PlayerFootIK`) untuk menghentikan warning IK di luar `OnAnimatorIK`; memperbaiki `BoxCollider.size.x = -0.46` -> `0.46` pada kedua prefab pohon agar `TerrainCollider::CreateCollidersFromPrototype` di `Boss.unity` tidak crash native `BoxCollider::GetGlobalExtents` saat Play Mode. |
+| **Editor Tooling & Wiring** | `Assets/Editor/FullFlowSetupTool.cs`, `Assets/Editor/LiveSocketBridge.cs` | Automasi build asset (`Chapter_Prolog`, `Chapter_Act1`, `Act1_Alur1_NenekObat`, `Act1_Alur1_GerbangKerajaan`, `QAlur1_Quest7_Kerajaan`, `PauseSettingsPanel.prefab`), parity choice & `GroundLayers` di `Alur 1`, penyiapan `sETTINGS` di `Boss` (`PlayerManager/Canvas/sETTINGS`) & penghapusan persistent listener usang `ChangeScene('6ProtSceneAct1')`, pembersihan collider skala negatif & missing script `RTSCameraController`/`SENSEI`, serta runner `/inspect_boss`, `/setup_full_flow`, `/verify_full_flow`, dan `/play_full_flow_audit`. |
+
+### B. Hasil Verifikasi Akhir (Setelah Edit Terakhir)
+- **Kompilasi:** `RuntimeDLL` (`22:04:52`) & `EditorDLL` (`22:04:55`), `CS_Errors = 0`.
+- **Verifikasi Statis:**
+  - `/verify_full_flow`: `mainMenu` (`hasSaveMgr=true, strayChoiceRemoved=true`), `tutorial` (`hasSaveMgr=true, settingsActive=true, hasPauseSavePanel=true, saveBtnAct=true, senseiMissing=0, wall24NegActive=false`), `alur1` (`qmCount=1, cwdMask=4097, frontRotY=180, hasSaveMgr=true, settingsActive=true, hasPauseSave=true, hasPostBossDir=true, hasKerajaanGate=true, approachGateDist=10.57`), `boss` (`next="Alur 1", postBossFlag=true, hasSettings=true, settingsActive=true, settingsPath="PlayerManager/Canvas/sETTINGS", settingsInWorldSpace=false, hasPauseSave=true, hasSaveMgr=true, nenekDisabled=true, eventSystemCount=1`).
+  - `/verify_all_flow`: `mainMenu.ok=true`, `cutscene.exists=true`, `alur1` (`tabibOk=true, questOk=true, qCount=5, qmListeners=0, portalOk=true, emptyClipFields=0, emptySrcFields=0, emptyAudioSources=0`), `boss` (`ok=true, bMgrOk=true, boarRefsOk=true, flowOk=true, bQuestOk=true, boarHittable=true, enemyLayerMask=1536, boarLayer=10, emptyClipFields=0, emptySrcFields=0, emptyAudioSources=0`), `parkourEmpty=0`.
+  - `/verify_layered_sfx`: `ok=true, cues=36, multiLayerCues=36, emptyClipCount=0, vfxWithAudio=22, vfxMissingUnscaled=0`.
+  - `/audit_tutorial_choices`: `Tutorial` `dmCount=1`; `Alur 1` `MainChoiceCam` aktif memakai mask `4097` menuju `MainChoiceCanvas` & `FrontChoiceCanvas` (catatan: di `Alur 1` masih terdapat copy UI nonaktif `PlayerArmature/Skeleton/...` sehingga `alur1DmCount=2`).
+- **Audit Runtime & Tangkapan Layar (`/play_full_flow_audit`, 0 error di ketiga stage):**
+  - `boss`: `openSettings_timeScale=0`, `saveModalOpen=True`, `gameOverShowing=True`, `gameOverRaycastButtons=2`, `postBossPendingAfterBoar=True` (inspeksi visual `SAVE / LOAD` + `MAIN MENU` sejajar rapi di kiri, `PauseSavePanel` 1 baris bersih, `GameOverOverlay` terbaca jelas).
+  - `alur1_postboss`: `dirActivated=True`, `curQuest=alur1_quest_07_kerajaan`, `nenekInteractActive=True`, `nenekChoiceMirrored_main=False_front=False`, `objBawaNenekActive=True`, `nenekFollowing=True`, `roadBeaconActive=True`, `departedToRoyalGate=True`, `gateBeaconActive=True`, `epilogueShowing=True`, `epilogueButtons=1` (inspeksi visual pilihan dialog Nenek rapi tanpa overlap & `EndingEpilogueOverlay` gelap solid + tombol 1 baris).
+  - `tutorial_save`: `tutorialOnAnimatorIKWarnings=0`, `manualSaveSlot4=True`, `loadedSceneName=Tutorial`, `saveFilesCount=3`.
+- **Uji Smoke 4 Scene (`/play_smoke`, 0 error di semua scene):**
+  - `Main Menu` (`playingAudios=3, dirOk=true, cursorFree=true`), `Tutorial` (`playingAudios=6`), `Alur 1` (`playingAudios=3, tabibPlaying=true, tabibDlgOk=true, pooledVoicesActive=6, vfxUnscaledOk=true`), `Boss` (`playingAudios=3, curQuest="alur1_quest_06_boss", boarHp=200, mgrOk=true, pooledVoicesActive=6, vfxUnscaledOk=true`).

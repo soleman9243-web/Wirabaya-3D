@@ -446,10 +446,7 @@ public class BossAI : MonoBehaviour
 
     public void SpawnHitVfx(Vector3 hitPos)
     {
-        if (hitVfx != null)
-        {
-            Instantiate(hitVfx, hitPos + Vector3.up * 1.5f, Quaternion.identity); // Vector up biar gak nyentuh tanah banget
-        }
+        LayeredSfxPlayer.SpawnImpactVfx(hitVfx, hitPos + Vector3.up * 1.5f, Quaternion.identity, "ImpactArmorHeavy", 3f);
     }
 
     void OnDrawGizmosSelected()

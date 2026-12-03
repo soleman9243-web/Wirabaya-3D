@@ -100,6 +100,12 @@ namespace Unity.FantasyKingdom
         private float smoothedWeight;
         private float weightVelocity;
 
+        // Cache posisi kaki agar OnDrawGizmos tidak memanggil GetIKPosition di luar OnAnimatorIK
+        private Vector3 cachedLeftFootPos;
+        private Vector3 cachedRightFootPos;
+        private bool hasCachedLeftPos;
+        private bool hasCachedRightPos;
+
         // Flags
         private bool initialized;
 
@@ -122,7 +128,7 @@ namespace Unity.FantasyKingdom
 
         private void OnAnimatorIK(int layerIndex)
         {
-            if (animator == null) return;
+            if (animator == null || !animator.isHuman || layerIndex != 0) return;
 
             // === HITUNG TARGET WEIGHT ===
             float targetWeight = 0f;
@@ -289,10 +295,10 @@ namespace Unity.FantasyKingdom
             animator.SetIKPositionWeight(foot, posWeight);
             animator.SetIKRotationWeight(foot, rotWeight);
 
+            Vector3 footPos = animator.GetIKPosition(foot);
             if (hasHit)
             {
                 // Geser posisi kaki berdasarkan offset Y
-                Vector3 footPos = animator.GetIKPosition(foot);
                 footPos.y += yOffset;
                 animator.SetIKPosition(foot, footPos);
 
@@ -300,27 +306,32 @@ namespace Unity.FantasyKingdom
                 Quaternion footRot = animator.GetIKRotation(foot);
                 animator.SetIKRotation(foot, surfaceRot * footRot);
             }
+
+            if (foot == AvatarIKGoal.LeftFoot)
+            {
+                cachedLeftFootPos = footPos;
+                hasCachedLeftPos = true;
+            }
+            else if (foot == AvatarIKGoal.RightFoot)
+            {
+                cachedRightFootPos = footPos;
+                hasCachedRightPos = true;
+            }
         }
 
         private void OnDrawGizmos()
         {
             if (!showGizmos || !Application.isPlaying || animator == null) return;
+            if (!hasCachedLeftPos || !hasCachedRightPos) return;
 
-            // Visualisasi titik pijakan kaki kiri
-            Vector3 leftPos = animator.GetIKPosition(AvatarIKGoal.LeftFoot);
-            leftPos.y += leftFootYOffset;
             Gizmos.color = Color.green;
-            Gizmos.DrawWireSphere(leftPos, 0.04f);
-
-            // Visualisasi titik pijakan kaki kanan
-            Vector3 rightPos = animator.GetIKPosition(AvatarIKGoal.RightFoot);
-            rightPos.y += rightFootYOffset;
-            Gizmos.DrawWireSphere(rightPos, 0.04f);
+            Gizmos.DrawWireSphere(cachedLeftFootPos, 0.04f);
+            Gizmos.DrawWireSphere(cachedRightFootPos, 0.04f);
 
             // Visualisasi arah kemiringan
             Gizmos.color = Color.cyan;
-            Gizmos.DrawRay(leftPos, leftFootCurrentRot * Vector3.forward * 0.2f);
-            Gizmos.DrawRay(rightPos, rightFootCurrentRot * Vector3.forward * 0.2f);
+            Gizmos.DrawRay(cachedLeftFootPos, leftFootCurrentRot * Vector3.forward * 0.2f);
+            Gizmos.DrawRay(cachedRightFootPos, rightFootCurrentRot * Vector3.forward * 0.2f);
         }
     }
 }

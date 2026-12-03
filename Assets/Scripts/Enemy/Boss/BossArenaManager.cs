@@ -13,7 +13,9 @@ public class BossArenaManager : MonoBehaviour
 
     [Header("Post-Boss Transition")]
     [Tooltip("Nama scene yang akan dimuat setelah bos berhasil dikalahkan")]
-    public string nextSceneName = "WorldScene";
+    public string nextSceneName = "Alur 1";
+    [Tooltip("Jika true, menandai progres pasca-Boss Babi agar Alur 1 masuk fase mengantar Nenek ke Kerajaan.")]
+    public bool triggerPostBossKerajaanFlow = true;
     
     [Tooltip("Waktu jeda (detik) setelah bos mati sebelum pindah scene")]
     public float delayBeforeNextScene = 5f;
@@ -82,6 +84,13 @@ public class BossArenaManager : MonoBehaviour
             }
         }
 
+        if (triggerPostBossKerajaanFlow &&
+            !string.IsNullOrEmpty(nextSceneName) &&
+            nextSceneName.IndexOf("Alur 1", System.StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            StoryFlowState.SetPostBossKerajaanPending(true);
+        }
+
         StartCoroutine(TransitionToNextScene());
     }
 
@@ -89,6 +98,8 @@ public class BossArenaManager : MonoBehaviour
     {
         // Tunggu animasi mati boss atau selebrasi player
         yield return new WaitForSeconds(delayBeforeNextScene);
+
+        StoryFlowState.ResetGlobalTimeAndLocks();
 
         // Load scene berikutnya
         Debug.Log("Loading Next Scene: " + nextSceneName);

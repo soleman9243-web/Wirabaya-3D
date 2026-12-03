@@ -24,25 +24,29 @@ namespace Unity.FantasyKingdom
 
         void Awake()
         {
-            _inputProvider = InputProviderholder.GetComponent<IInputProvider>();
+            _inputProvider = InputProviderholder != null ? InputProviderholder.GetComponent<IInputProvider>() : null;
             urpAssets = new UniversalRenderPipelineAsset[QualitySettings.names.Length];
             for (int i = 0; i < QualitySettings.names.Length; i++)
             {
                 urpAssets[i] = QualitySettings.GetRenderPipelineAssetAt(i) as UniversalRenderPipelineAsset;
             }
-            if(QualitySettings.count<2)
+            if (QualitySettings.count < 2 && QualitySettingsButton != null)
             {
                 QualitySettingsButton.SetActive(false);
             }
-            QualitySettingsText.text = $"Quality Level:\n{QualitySettings.names[QualitySettings.GetQualityLevel()]}";
             int currentQualityLevel = QualitySettings.GetQualityLevel();
             currentQualityLevelName = QualitySettings.names[currentQualityLevel];
+            if (QualitySettingsText != null)
+            {
+                QualitySettingsText.text = $"Quality Level:\n{currentQualityLevelName}";
+            }
         }
 
 
 
         void Update()
         {
+            if (_inputProvider == null) return;
             if(_inputProvider.CycleQualityUpButton())
             {
                 CycleQuality(1);

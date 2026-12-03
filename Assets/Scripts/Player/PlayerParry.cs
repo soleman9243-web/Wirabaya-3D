@@ -76,6 +76,7 @@ public class PlayerParry : MonoBehaviour
     {
         isParrying = true;
         animator.SetTrigger("Parry");
+        LayeredSfxPlayer.Instance.PlayCue("ParrySwing", transform.position);
         yield return new WaitForSeconds(parryWindow);
         isParrying = false;
     }
@@ -118,23 +119,13 @@ public class PlayerParry : MonoBehaviour
         animator.SetTrigger("Parry");
         enemy.TriggerStagger();
 
-        if (parryParticlePrefab != null && parryImpactPoint != null)
-        {
-            GameObject vfx = Instantiate(parryParticlePrefab, parryImpactPoint.position, Quaternion.identity);
-            vfx.SetActive(true);
-        }
+        TriggerParryImpactEffects();
 
         StartCoroutine(HitStopAndCameraRoutine());
 
         Debug.Log("Parry Berhasil! Player menghadap dan menempel ke musuh.");
 
-        if (QuestManager.Instance != null && !string.IsNullOrEmpty(parryObjectiveId))
-        {
-            if (QuestManager.Instance.IsObjectiveActive(parryObjectiveId))
-            {
-                QuestManager.Instance.AddProgress(parryObjectiveId, 1);
-            }
-        }
+        CompleteParryQuestObjective();
     }
 
     private void ExecuteBossParrySuccess(BossAI boss)
@@ -149,23 +140,13 @@ public class PlayerParry : MonoBehaviour
         animator.SetTrigger("Parry");
         boss.TriggerStagger();
 
-        if (parryParticlePrefab != null && parryImpactPoint != null)
-        {
-            GameObject vfx = Instantiate(parryParticlePrefab, parryImpactPoint.position, Quaternion.identity);
-            vfx.SetActive(true);
-        }
+        TriggerParryImpactEffects();
 
         StartCoroutine(HitStopAndCameraRoutine());
 
         Debug.Log("Boss Parry Berhasil!");
 
-        if (QuestManager.Instance != null && !string.IsNullOrEmpty(parryObjectiveId))
-        {
-            if (QuestManager.Instance.IsObjectiveActive(parryObjectiveId))
-            {
-                QuestManager.Instance.AddProgress(parryObjectiveId, 1);
-            }
-        }
+        CompleteParryQuestObjective();
     }
 
     private void ExecuteBoarParrySuccess(BoarBossAI boss)
@@ -186,16 +167,23 @@ public class PlayerParry : MonoBehaviour
         // Panggil fungsi stagger khusus boar boss
         boss.TriggerParryStagger();
 
-        if (parryParticlePrefab != null && parryImpactPoint != null)
-        {
-            GameObject vfx = Instantiate(parryParticlePrefab, parryImpactPoint.position, Quaternion.identity);
-            vfx.SetActive(true);
-        }
+        TriggerParryImpactEffects();
 
         StartCoroutine(HitStopAndCameraRoutine());
 
         Debug.Log("Boar Boss Parry Berhasil!");
 
+        CompleteParryQuestObjective();
+    }
+
+    private void TriggerParryImpactEffects()
+    {
+        Vector3 impactPos = parryImpactPoint != null ? parryImpactPoint.position : (transform.position + transform.forward * 0.9f + Vector3.up * 1.2f);
+        LayeredSfxPlayer.SpawnImpactVfx(parryParticlePrefab, impactPos, Quaternion.identity, "ParrySuccess", 3f);
+    }
+
+    private void CompleteParryQuestObjective()
+    {
         if (QuestManager.Instance != null && !string.IsNullOrEmpty(parryObjectiveId))
         {
             if (QuestManager.Instance.IsObjectiveActive(parryObjectiveId))

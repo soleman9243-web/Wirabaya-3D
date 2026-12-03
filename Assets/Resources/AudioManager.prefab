@@ -179,26 +179,48 @@ MonoBehaviour:
   bgmSounds:
   - name: BGM_1
     clip: {fileID: 8300000, guid: 2d63ef84f379aee4ebad477458a78d1d, type: 3}
-    volume: 1
+    volume: 0.65
     pitch: 1
     loop: 1
     source: {fileID: 0}
-  - name: BGM_2
-    clip: {fileID: 0}
-    volume: 1
+    zoneVolumeMultiplier: 1
+  sfxSounds:
+  - name: ButtonClick
+    clip: {fileID: 8300000, guid: 762de4045a933edb560e71379eaf7350, type: 3}
+    volume: 0.75
     pitch: 1
-    loop: 1
+    loop: 0
     source: {fileID: 0}
-  - name: BGM_3
-    clip: {fileID: 0}
-    volume: 1
+    zoneVolumeMultiplier: 0
+  - name: QuestUpdate
+    clip: {fileID: 8300000, guid: e35f7d11482139081d75b3ff3c795718, type: 3}
+    volume: 0.85
     pitch: 1
-    loop: 1
+    loop: 0
     source: {fileID: 0}
-  sfxSounds: []
-  bgmMasterVolume: 1
+    zoneVolumeMultiplier: 0
+  - name: PortalEnter
+    clip: {fileID: 8300000, guid: 02aef32e1d34f114787df56dc3ef665c, type: 3}
+    volume: 0.9
+    pitch: 1
+    loop: 0
+    source: {fileID: 0}
+    zoneVolumeMultiplier: 0
+  - name: BossVictory
+    clip: {fileID: 8300000, guid: 4dbfbd1a56081db4ca174255a4d56b1f, type: 3}
+    volume: 0.9
+    pitch: 1
+    loop: 0
+    source: {fileID: 0}
+    zoneVolumeMultiplier: 0
+  bgmMasterVolume: 0.35
   sfxMasterVolume: 1
   crossfadeDuration: 1.5
+  playAllBGMSimultaneously: 1
+  indoorMutedBGMs:
+  - BGM_2
+  - BGM_3
+  indoorFadeDuration: 1
 --- !u!114 &1931707911335651429
 MonoBehaviour:
   m_ObjectHideFlags: 0

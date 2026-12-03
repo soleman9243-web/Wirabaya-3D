@@ -365,10 +365,7 @@ public class PlayerStatus : MonoBehaviour
         // Kebal (invincible) saat sedang melakukan eksekusi (Takedown/Finisher)
         if (tpc != null && tpc.IsInFinisher) return;
 
-        if (hitVfx != null)
-        {
-            Instantiate(hitVfx, transform.position + Vector3.up * 1.2f, Quaternion.identity);
-        }
+        LayeredSfxPlayer.SpawnImpactVfx(hitVfx, transform.position + Vector3.up * 1.2f, Quaternion.identity, "PlayerHurt", 2.5f);
 
         health -= damage;
         health = Mathf.Clamp(health, 0, maxHealth);
@@ -444,6 +441,15 @@ public class PlayerStatus : MonoBehaviour
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
+        bool hasValidDeathScene = !string.IsNullOrEmpty(sceneToLoadOnDeath)
+            && Application.CanStreamedLevelBeLoaded(sceneToLoadOnDeath);
+
+        if (!hasValidDeathScene)
+        {
+            Wirabaya.UI.GameOverOverlay.Show();
+            yield break;
+        }
+
         // Fade out biasa menggunakan ScreenFader
         if (ScreenFader.Instance != null)
         {
@@ -451,6 +457,11 @@ public class PlayerStatus : MonoBehaviour
         }
 
         AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(sceneToLoadOnDeath);
+        if (asyncLoad == null)
+        {
+            Wirabaya.UI.GameOverOverlay.Show();
+            yield break;
+        }
         asyncLoad.allowSceneActivation = false;
 
         while (asyncLoad.progress < 0.9f)

@@ -488,6 +488,10 @@ public class PlayerControl : MonoBehaviour
 
         if (attackState == 0) QuickAttack();
         else HeavyAttack();
+
+        LayeredSfxPlayer.Instance.PlayCue(
+            attackState == 0 ? "SwingLight" : "SwingHeavy",
+            transform.position);
     }
 
     void QuickAttack()
@@ -643,6 +647,12 @@ public class PlayerControl : MonoBehaviour
 
         if (hasHitTarget)
         {
+            string hitCue = isAwakened
+                ? "HitAwakened"
+                : (currentAttackState == 0 ? "HitSwordLight" : "HitSwordHeavy");
+            Vector3 impactCenter = attackPos != null ? attackPos.position : transform.position + transform.forward;
+            LayeredSfxPlayer.Instance.PlayCue(hitCue, impactCenter);
+
             float duration = (currentAttackState == 0) ? quickAttackHitstopDuration : heavyAttackHitstopDuration;
             if (isAwakened) duration *= 1.5f; // Hitstop lebih lama saat awakening
             TriggerHitstop(duration);

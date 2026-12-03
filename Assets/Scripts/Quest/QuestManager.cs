@@ -37,8 +37,11 @@ public class QuestManager : MonoBehaviour
 
     private void Start()
     {
-        // Jalankan quest otomatis jika sudah di-set di Inspector
-        if (autoStartQuest != null)
+        bool restoringSave = SaveManager.Instance != null && SaveManager.Instance.IsRestoringSave;
+        bool skipForPostBoss = StoryFlowState.IsPostBossKerajaanPending
+            && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Alur 1";
+        // Jalankan quest otomatis jika tidak sedang memulihkan Save atau masuk fase Post-Boss di Alur 1
+        if (autoStartQuest != null && !restoringSave && !skipForPostBoss)
         {
             StartQuest(autoStartQuest);
         }

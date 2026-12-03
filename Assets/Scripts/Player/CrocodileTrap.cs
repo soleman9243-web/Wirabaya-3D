@@ -84,6 +84,7 @@ public class CrocodileTrap : MonoBehaviour
         if (!hasSnapped)
         {
             hasSnapped = true;
+            LayeredSfxPlayer.Instance.PlayCue("TrapSnap", transform.position);
             ApplyDamageAndStun();
         }
 
@@ -120,6 +121,13 @@ public class CrocodileTrap : MonoBehaviour
         if (boss != null)
         {
             boss.TakeDamage(damage);
+            return;
+        }
+
+        BoarBossAI boar = obj.GetComponentInParent<BoarBossAI>();
+        if (boar != null)
+        {
+            boar.TakeDamage(damage);
         }
     }
 

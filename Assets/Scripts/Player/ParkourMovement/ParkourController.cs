@@ -91,11 +91,8 @@ public class ParkourController : MonoBehaviour
         characterController.height = 0.1f;
         characterController.radius = 0.1f;
         characterController.center = new Vector3(0, 0.05f, 0);
-        // Putar audio SFX parkour jika ada
-        if (audioSource != null && action.ActionAudioClip != null)
-        {
-            audioSource.PlayOneShot(action.ActionAudioClip, action.AudioVolume);
-        }
+        // Putar kombinasi SFX parkour via pooled voices
+        LayeredSfxPlayer.Instance.PlayCombinedClip(action.ActionAudioClip, "ParkourVault", transform.position, action.AudioVolume, 0.94f, 1.07f, 0.2f);
 
         animator.SetBool("Grounded", true);
         animator.SetFloat("Speed", 0f);

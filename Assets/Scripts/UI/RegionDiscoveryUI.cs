@@ -765,8 +765,8 @@ public class RegionDiscoveryUI : MonoBehaviour
 
     private void PlaySFX(AudioClip clip, float volume = 1f)
     {
-        if (sfxSource == null || clip == null) return;
-        sfxSource.PlayOneShot(clip, volume);
+        string overlay = (clip == sfxReveal || clip == sfxDecodeComplete) ? "UINotify" : null;
+        LayeredSfxPlayer.Instance.PlayCombinedClip(clip, overlay, null, volume, 0.96f, 1.05f, 0f, ignoreListenerPause: true);
     }
 
     // ─────────────────────────────────────────────

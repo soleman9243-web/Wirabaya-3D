@@ -237,11 +237,8 @@ public class TutorialFeatureCoach : MonoBehaviour
         if (toastTitleText != null) toastTitleText.text = title;
         if (toastSubtitleText != null) toastSubtitleText.text = subtitle;
 
-        if (sfxSource != null)
-        {
-            AudioClip clip = playConfirm && confirmClip != null ? confirmClip : notifyClip;
-            if (clip != null) sfxSource.PlayOneShot(clip, 0.85f);
-        }
+        AudioClip clip = playConfirm && confirmClip != null ? confirmClip : notifyClip;
+        LayeredSfxPlayer.Instance.PlayCombinedClip(clip, playConfirm ? "UINotify" : "UIConfirm", null, 0.85f, 0.97f, 1.04f, 0f, ignoreListenerPause: true);
 
         if (toastRoot != null && toastCanvasGroup != null)
         {

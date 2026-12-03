@@ -460,6 +460,7 @@ GameObject:
   m_Component:
   - component: {fileID: 172591867893586464}
   - component: {fileID: 5932338730423718322}
+  - component: {fileID: 4501424362352491807}
   m_Layer: 0
   m_Name: SnapTrap_VFX
   m_TagString: Untagged
@@ -504,6 +505,22 @@ MonoBehaviour:
     m_Bits: 512
   leftJaw: {fileID: 8421202326857952974}
   rightJaw: {fileID: 8172616962752448677}
+--- !u!114 &4501424362352491807
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4439414716429694184}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5a3d0a67353de84c85b0366d5fb6f86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VfxSpawnAudio
+  cueId: TrapSnap
+  volumeScale: 1
+  forceUnscaledParticles: 1
+  autoDestroyAfter: 3
 --- !u!1 &5883816181692213674
 GameObject:
   m_ObjectHideFlags: 0

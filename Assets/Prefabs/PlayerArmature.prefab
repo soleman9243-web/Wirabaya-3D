@@ -185,7 +185,28 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 67c8b33e424ccdc4486edf538ab91c5a, type: 3}
   - {fileID: 8300000, guid: 274649b0e221539409070ebf6c18918b, type: 3}
   - {fileID: 8300000, guid: a3194b8bbc96ef84fab1f98f4b7dae3e, type: 3}
+  GrassFootstepAudioClips: []
+  GrassRunAudioClips: []
+  ForestFootstepAudioClips: []
+  HouseFootstepAudioClips: []
+  WaterFootstepAudioClips: []
+  FootstepStartTime: 0
+  FootstepMaxDuration: 0.35
+  RandomizeStartForLongClips: 1
+  RandomizeFootstepPitch: 1
+  GrassOverlayVolume: 0.5
+  FootstepVolumeOnGrassMultiplier: 0.45
+  HouseFootstepVolumeMultiplier: 2.5
+  WalkStepInterval: 0.48
+  RunStepInterval: 0.24
+  GrassRunPitchMultiplier: 1.95
   FootstepAudioVolume: 0.3
+  BushRustleAudioClips: []
+  BushAudioVolume: 0.6
+  BushDetectionRadius: 1.4
+  BushTreeKeywords: bush,semak,shrub
+  ArmedHandObjects: []
+  ArmedItemKeywords: kapak,axe
   JumpHeight: 1.2
   Gravity: -15
   JumpTimeout: 0.3
@@ -204,6 +225,7 @@ MonoBehaviour:
   DisableMovement: 0
   IsInFinisher: 0
   SprintStaminaCost: 15
+  MinStaminaToResumeSprint: 15
 --- !u!114 &6514816259790695636
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -587,6 +609,7 @@ MonoBehaviour:
   heavyShakeForce: 1.5
   hasSwordEquipped: 1
   isSwordSheathed: 0
+  requireSwordToAttack: 0
   swordInHand: {fileID: 3009767657317644121}
   swordInSheath: {fileID: 531331524784303450}
   attackTrail: {fileID: 6583605280807705150}
@@ -905,17 +928,32 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AnimationSoundPlayer
   soundGroups:
   - groupName: Attack
+    layeredCueId: Attack
     clips:
     - {fileID: 8300000, guid: 16f35090aa4f58846acb26bb65096f56, type: 3}
+    - {fileID: 8300000, guid: df6d6e6970d3ebc40a5ecbe1e1f21c1e, type: 3}
+    - {fileID: 8300000, guid: a51687e5eb5e1ca46be86cfb94515054, type: 3}
   - groupName: Wood
+    layeredCueId: Wood
     clips:
     - {fileID: 8300000, guid: b9070cfe00b38ab43982db1eedaf8d6d, type: 3}
+    - {fileID: 8300000, guid: 7c636059ea2ab9a429e7d17975c04f71, type: 3}
+    - {fileID: 8300000, guid: 2ad5a140e762d82459807547aa5bc93b, type: 3}
   - groupName: Takedown
+    layeredCueId: Takedown
     clips:
     - {fileID: 8300000, guid: e00dc8c7f60b4ed4ba9f30e6989e14e9, type: 3}
+    - {fileID: 8300000, guid: 95be3fe402f0d914eac5a9d1b7b463f5, type: 3}
+  - groupName: Step
+    layeredCueId: Step
+    clips:
+    - {fileID: 8300000, guid: 72f526a6a9890f643a88e85a61c86c8a, type: 3}
+    - {fileID: 8300000, guid: 85016e0f2b01da248b9663dd49a161b0, type: 3}
+    - {fileID: 8300000, guid: d8c83f38dcd849f982e9c2975b21b4ed, type: 3}
   volume: 1
   randomizePitch: 1
   pitchVariation: 0.1
+  combineGroupClips: 1
 --- !u!114 &8785472438376946293
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -121,10 +121,7 @@ public class InteractDoor : MonoBehaviour
     private IEnumerator OpenDoor()
     {
         isMoving = true;
-        if (audioSource != null && openClip != null)
-        {
-            audioSource.PlayOneShot(openClip);
-        }
+        LayeredSfxPlayer.Instance.PlayCombinedClip(openClip, "DoorOpen", doorPivot != null ? doorPivot.position : transform.position, 0.9f, 0.96f, 1.04f, 0.45f);
 
         float t = 0f;
         Quaternion startRot = doorPivot.localRotation;
@@ -149,10 +146,7 @@ public class InteractDoor : MonoBehaviour
     private IEnumerator CloseDoor()
     {
         isMoving = true;
-        if (audioSource != null && closeClip != null)
-        {
-            audioSource.PlayOneShot(closeClip);
-        }
+        LayeredSfxPlayer.Instance.PlayCombinedClip(closeClip, "DoorClose", doorPivot != null ? doorPivot.position : transform.position, 0.9f, 0.96f, 1.04f, 0.45f);
 
         float t = 0f;
         Quaternion startRot = doorPivot.localRotation;

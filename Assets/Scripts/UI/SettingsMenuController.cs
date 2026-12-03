@@ -757,6 +757,18 @@ namespace Wirabaya.UI
                     buttonQuit.interactable = true;
                 }
 
+                Transform saveLoadTr = transform.Find("save and load");
+                if (saveLoadTr != null && saveLoadTr.gameObject.activeSelf)
+                {
+                    var saveBtn = saveLoadTr.GetComponent<Button>();
+                    if (saveBtn != null)
+                    {
+                        saveBtn.onClick.RemoveListener(OnSaveAndLoadClicked);
+                        saveBtn.onClick.AddListener(OnSaveAndLoadClicked);
+                        saveBtn.interactable = true;
+                    }
+                }
+
                 if (masterVolumeSlider != null)
                 {
                     masterVolumeSlider.onValueChanged.RemoveListener(SetMasterVolume);
@@ -884,6 +896,17 @@ namespace Wirabaya.UI
 
             if (isEscapePressed)
             {
+                if (PauseSavePanel.Instance != null && PauseSavePanel.Instance.IsOpen)
+                {
+                    PauseSavePanel.ClosePanel();
+                    return;
+                }
+
+                if (GameOverOverlay.IsShowing || EndingEpilogueOverlay.IsShowing)
+                {
+                    return;
+                }
+
                 if (!isMenuOpen && (CutsceneLock.IsPlaying || (TreeCuttingMinigame.Instance != null && TreeCuttingMinigame.Instance.IsPlaying)))
                 {
                     return;
@@ -891,6 +914,11 @@ namespace Wirabaya.UI
 
                 ToggleMenu();
             }
+        }
+
+        public void OnSaveAndLoadClicked()
+        {
+            PauseSavePanel.OpenPanel();
         }
 
         public void ToggleMenu()
@@ -1583,7 +1611,7 @@ namespace Wirabaya.UI
                 return;
             }
 
-            Time.timeScale = 1f;
+            StoryFlowState.ResetGlobalTimeAndLocks();
 
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

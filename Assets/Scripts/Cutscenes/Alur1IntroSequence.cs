@@ -78,6 +78,20 @@ public class Alur1IntroSequence : MonoBehaviour
     {
         ResolveReferences();
 
+        bool skipIntro = !playOnStart
+            || (SaveManager.Instance != null && SaveManager.Instance.IsRestoringSave)
+            || StoryFlowState.IsPostBossKerajaanPending;
+
+        if (skipIntro)
+        {
+            playOnStart = false;
+            if (introCamera != null) introCamera.Priority = 0;
+            SetGameplayHudVisible(true);
+            SetPlayerControlEnabled(true);
+            EndCutsceneLock();
+            return;
+        }
+
         if (playOnStart)
         {
             BeginCutsceneLock();

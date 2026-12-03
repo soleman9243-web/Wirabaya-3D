@@ -224,6 +224,8 @@ public class BoarBossAI : MonoBehaviour
     /// <summary>
     /// Dipanggil dari script player saat menyerang boss.
     /// </summary>
+    public bool CanTakeDamage => canTakeDamage;
+
     public void TakeDamage(float amount)
     {
         Debug.Log($"[BoarBossAI] TakeDamage called: {amount}. isDead: {isDead}, canTakeDamage: {canTakeDamage}");
@@ -260,10 +262,7 @@ public class BoarBossAI : MonoBehaviour
     /// </summary>
     public void SpawnHitVfx(Vector3 hitPos)
     {
-        if (hitVfx != null)
-        {
-            Instantiate(hitVfx, hitPos + Vector3.up * 1.5f, Quaternion.identity);
-        }
+        LayeredSfxPlayer.SpawnImpactVfx(hitVfx, hitPos + Vector3.up * 1.5f, Quaternion.identity, "ImpactArmorHeavy", 3f);
     }
 
     // ==========================================
@@ -482,10 +481,7 @@ public class BoarBossAI : MonoBehaviour
         }
 
         // Efek Ledakan/Impact awal saat mulai melesat
-        if (chargeBurstVfx != null)
-        {
-            Instantiate(chargeBurstVfx, transform.position, transform.rotation);
-        }
+        LayeredSfxPlayer.SpawnImpactVfx(chargeBurstVfx, transform.position, transform.rotation, "BoarCharge", 3f);
 
         // Nyalakan efek charge (On/Off) yang menempel di badan (misal angin/debu)
         if (chargeVfx != null) chargeVfx.SetActive(true);
@@ -569,6 +565,7 @@ public class BoarBossAI : MonoBehaviour
         StopMovement();
 
         if (animator != null) animator.SetTrigger("Roar");
+        LayeredSfxPlayer.Instance.PlayCue("BoarRoar", transform.position);
 
         yield return new WaitForSeconds(data.phaseTransitionDuration);
 
@@ -638,6 +635,7 @@ public class BoarBossAI : MonoBehaviour
         StopMovement();
 
         if (animator != null) animator.SetTrigger("MeleeAttack");
+        LayeredSfxPlayer.Instance.PlayCue("BoarMelee", transform.position);
 
         // Aktifkan spider sense (Bisa di-parry sebelum hit)
         if (playerParry != null) playerParry.EnableBoarSpiderSense(this);
@@ -693,6 +691,7 @@ public class BoarBossAI : MonoBehaviour
         SetState(BossState.RangedDig);
 
         if (animator != null) animator.SetTrigger("DigRock");
+        LayeredSfxPlayer.Instance.PlayCue("BoarDig", transform.position);
 
         // Spawn telegraph di posisi player (akan TRACKING player terus-menerus)
         GameObject telegraph = null;
@@ -873,6 +872,7 @@ public class BoarBossAI : MonoBehaviour
         ActiveTarget(false);
 
         if (animator != null) animator.SetTrigger("Die");
+        LayeredSfxPlayer.Instance.PlayCue("BoarDeath", transform.position);
 
         // Kembalikan collision jika masih di-ignore
         IgnorePlayerCollision(false);
